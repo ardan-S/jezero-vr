@@ -1,0 +1,40 @@
+# Bulk data and generated artefacts stay local to this project.
+/data/raw/
+/data/intermediate/
+/data/generated/
+/data/qa/
+/builds/
+
+# Unity caches and generated IDE files; retain Assets, Packages and ProjectSettings.
+/unity/[Ll]ibrary/
+/unity/[Tt]emp/
+/unity/[Oo]bj/
+/unity/[Bb]uild/
+/unity/[Bb]uilds/
+/unity/[Ll]ogs/
+/unity/[Uu]ser[Ss]ettings/
+/unity/[Mm]emoryCaptures/
+/unity/[Rr]ecordings/
+.vs/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+
+# Python environments and caches.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local credentials and OS files.
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
