@@ -38,6 +38,8 @@ changes horizontal or vertical scale between layers.
   invalid/steep areas, and at most 0.6 m height variation across the default 6 m
   square footprint. These are conservative defaults, not headset guardian rules.
 - `checksums.json`: SHA-256 of every export file other than the checksum map itself.
+  Keys are relative paths with forward slashes on every operating system,
+  including Windows, so nested assets are checked by both Python and Unity.
   Import verifies hashes before replacing the generated Unity resource subtree.
 - Unity's imported Site asset retains the complete source manifest as a TextAsset.
   Native prefabs contain LODGroup renderers and a separate measured MeshCollider.

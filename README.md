@@ -10,7 +10,8 @@ views. Scientific requirements are in [the design brief](JEZERO_VR_DESIGN_BRIEF.
 
 **Prototype status (2 November 2026):** Windows preparation completed successfully,
 all **4 Unity EditMode tests passed**, and the launcher opened the Editor. The
-Python pipeline's recorded suite also passes **31 tests**. Interactive Play mode,
+Python pipeline's suite contains **32 tests**, including portable checksum paths
+for Windows exports. Interactive Play mode,
 real Mars data, executable builds and headset operation remain unverified.
 Source-download DNS and Windows/WSL process interoperability remain blocked in
 the agent session; the user ran the Windows workflow successfully.

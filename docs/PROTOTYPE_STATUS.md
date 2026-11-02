@@ -17,8 +17,13 @@ Use a Windows-local source folder and Windows PowerShell to launch the pinned
 new clone must first install Python 3.12, run the suite, then generate and validate
 the calibration export. All 31 Python tests passed locally before publication.
 JSON input explicitly uses UTF-8 to preserve dataset/site names on Windows;
-the raster-to-export test includes a Unicode site name. Windows CI exercises the
-tests and calibration regeneration, but its result must be checked separately.
+the raster-to-export test includes a Unicode site name. Windows and Linux CI
+passed the initial 31 tests and calibration regeneration for the first prototype commit.
+A subsequent interoperability review found platform-native checksum keys in
+Windows-generated exports. Export now uses forward slashes on every platform,
+with an additional regression check (32 tests total), so Unity's flat checksum
+parser also verifies nested Windows-generated mesh/texture files. This follow-up
+must pass CI before claiming the final Windows baseline is verified.
 All recent Unity UI and startup-regression changes still need Windows compilation
 and execution. This session's original .git directory is read-only, so the
 GitHub connection publishes the commit without updating the old HEAD/index;
@@ -270,7 +275,7 @@ the change. The earlier session limitations below still apply to agent execution
 
 ## Verification performed here
 
-The Python suite passes **31 tests**, including:
+The Python suite contains **32 tests**, including:
 
 - local Mars distances versus geodesic reference and rejection of Earth CRSs;
 - pixel-centre alignment, north/south orientation and internal raster masks;
@@ -279,6 +284,7 @@ The Python suite passes **31 tests**, including:
 - exclusion of visual skirts from collision geometry;
 - conservative landing clearance/height variation and interpolatable viewpoints;
 - binary round trips, invalid vertices, corrupt checksums and refused stale exports;
+- portable checksum paths for nested assets generated on Windows or Linux;
 - downloader ranges, interrupted responses, challenge pages and publisher checksum;
 - complete GeoTIFF-to-export processing using small synthetic Mars-CRS test rasters,
   including refusal of insufficient overlap/unverified metadata.

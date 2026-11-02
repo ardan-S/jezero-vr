@@ -145,7 +145,7 @@ def export(output, heights, valid, config, imagery=None, provenance=None, fixtur
                 Image.fromarray(np.flipud(np.dstack([rgb, mode_alpha]))).save(folder / f"{mode}.png")
             manifest["tiles"].append({"id": key, "x": -width/2+c*tile_m, "z": -width/2+r*tile_m, "lodSteps": steps})
     save_json(output / "manifest.json", manifest)
-    save_json(output / "checksums.json", {str(p.relative_to(output)): sha256(p) for p in sorted(output.rglob("*")) if p.is_file()})
+    save_json(output / "checksums.json", {p.relative_to(output).as_posix(): sha256(p) for p in sorted(output.rglob("*")) if p.is_file()})
     return manifest
 
 

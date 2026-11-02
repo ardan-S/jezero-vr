@@ -42,6 +42,14 @@ def test_palette_legend_is_exported(exported):
     assert Image.open(exported / "slope_legend.png").size == (256, 8)
 
 
+def test_checksum_paths_are_portable_and_include_nested_meshes(exported):
+    checksums = json.loads((exported / "checksums.json").read_text(encoding="utf-8"))
+    assert len(checksums) == 166
+    assert "tile_000_000/lod_1.jmesh" in checksums
+    assert "tile_000_000/collision.jmesh" in checksums
+    assert all("\\" not in path for path in checksums)
+
+
 def test_checksum_detects_modified_export(exported, tmp_path):
     import shutil
     target = tmp_path / "corrupt"
