@@ -1,0 +1,26 @@
+name: Terrain pipeline
+on: [push, pull_request]
+jobs:
+  test:
+    name: Python 3.12 / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -e '.[test]'
+      - run: python -m pytest -q
+        env:
+          MPLCONFIGDIR: ${{ runner.temp }}/jezero-matplotlib
+      - name: Regenerate and validate calibration terrain
+        run: |
+          python -m jezero.cli calibration --output unity/Assets/Jezero/Import/calibration
+          python -m jezero.cli validate unity/Assets/Jezero/Import/calibration
+        env:
+          MPLCONFIGDIR: ${{ runner.temp }}/jezero-matplotlib

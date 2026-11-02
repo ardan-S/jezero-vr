@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jezero-vr"
+version = "0.1.0"
+description = "Reproducible Mars terrain preparation for the Jezero VR demonstrator"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26,<3", "rasterio>=1.4,<2", "pyproj>=3.6,<4", "Pillow>=10,<13", "scipy>=1.11,<2", "matplotlib>=3.8,<4"]
+
+[project.optional-dependencies]
+test = ["pytest>=7.4,<10"]
+
+[project.scripts]
+jezero = "jezero.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

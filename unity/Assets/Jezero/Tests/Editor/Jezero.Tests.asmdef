@@ -1,0 +1,6 @@
+{
+  "name": "Jezero.Tests",
+  "references": ["Jezero.Runtime"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

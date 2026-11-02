@@ -1,0 +1,20 @@
+{
+  "name": "Western Jezero / Hawksbill Gap — candidate crop",
+  "centre_latitude": 18.456,
+  "centre_longitude": 77.407,
+  "width_m": 1024,
+  "tile_size_m": 128,
+  "spacing_m": 1,
+  "texture_spacing_m": 0.5,
+  "lod_steps": [1, 2, 4, 8, 16],
+  "skirt_depth_m": 24,
+  "max_teleport_slope_degrees": 15,
+  "landing_clearance_m": 3,
+  "landing_max_height_range_m": 0.6,
+  "min_valid_fraction": 0.98,
+  "latitude_convention": null,
+  "vertical_reference": null,
+  "vertical_units": null,
+  "metadata_verified": false,
+  "notes": "Provisional 1 km feasibility crop. Inspect rasters, verify latitude convention/vertical reference and set metadata_verified before prepare. Final AOI and landmarks remain subject to QA."
+}

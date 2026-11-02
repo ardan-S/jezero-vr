@@ -15,6 +15,12 @@
 /unity/[Uu]ser[Ss]ettings/
 /unity/[Mm]emoryCaptures/
 /unity/[Rr]ecordings/
+/unity/Assets/Jezero/Import/
+/unity/Assets/Jezero/Generated/
+/unity/Assets/Jezero/Import.meta
+/unity/Assets/Jezero/Generated.meta
+/logs/
+*.egg-info/
 .vs/
 .idea/
 *.csproj
