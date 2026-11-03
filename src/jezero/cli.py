@@ -23,6 +23,8 @@ def main(argv=None):
     prepare.add_argument("--root", type=Path, default=Path("."))
     prepare.add_argument("--config", type=Path, default=Path("config/site.json"))
     prepare.add_argument("--output", type=Path, default=Path("data/generated/jezero"))
+    prepare.add_argument("--allow-missing-colour", action="store_true",
+                         help="If the colour mosaic is absent, show labelled HiRISE monochrome in the colour slot")
     validate = commands.add_parser("validate", help="Check manifest, hashes, mesh format and viewpoints")
     validate.add_argument("folder", type=Path)
     args = parser.parse_args(argv)
@@ -39,7 +41,7 @@ def main(argv=None):
             args.output.parent.mkdir(parents=True, exist_ok=True)
             pipeline.save_json(args.output, result)
         elif args.command == "prepare":
-            pipeline.prepare(args.root, args.config, args.output)
+            pipeline.prepare(args.root, args.config, args.output, args.allow_missing_colour)
             result = pipeline.validate(args.output)
         else:
             result = pipeline.validate(args.folder)

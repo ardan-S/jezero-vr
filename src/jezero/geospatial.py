@@ -27,7 +27,7 @@ def local_mars_crs(source_crs, latitude, longitude):
     return CRS.from_proj4(f"+proj=aeqd +lat_0={latitude} +lon_0={longitude} +a={a} +b={b} +units=m +no_defs")
 
 
-def read_nodes(path, destination_crs, bounds, spacing, bands=(1,)):
+def read_nodes(path, destination_crs, bounds, spacing, bands=(1,), resampling=Resampling.bilinear):
     xmin, ymin, xmax, ymax = bounds
     nx, ny = int(round((xmax - xmin) / spacing)) + 1, int(round((ymax - ymin) / spacing)) + 1
     transform = Affine(spacing, 0, xmin - spacing / 2, 0, -spacing, ymax + spacing / 2)
@@ -38,7 +38,7 @@ def read_nodes(path, destination_crs, bounds, spacing, bands=(1,)):
         # well as explicit NoData during interpolation, without loading full mosaics.
         from rasterio.vrt import WarpedVRT
         with WarpedVRT(dataset, crs=destination_crs, transform=transform,
-                       width=nx, height=ny, resampling=Resampling.bilinear,
+                       width=nx, height=ny, resampling=resampling,
                        nodata=np.nan, dtype="float32") as vrt:
             data = vrt.read(indexes=list(bands), masked=True, out_dtype="float32")
             out = data.filled(np.nan)

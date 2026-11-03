@@ -13,7 +13,9 @@ param(
     [switch]$RunTests,
     [switch]$BuildWindows,
     [switch]$BuildAndroid,
-    [switch]$PrepareOnly
+    [switch]$PrepareOnly,
+    # Re-import every terrain tile even when the export is unchanged.
+    [switch]$ReimportTerrain
 )
 $ErrorActionPreference = 'Stop'
 if ($RebuildLibrary -and $ResumePreparation) { throw '-ResumePreparation needs the existing imported assets; omit -RebuildLibrary.' }
@@ -234,7 +236,9 @@ function Invoke-Editor([string[]]$ExtraArguments, [string]$LogName, [switch]$Lea
 $exportName = if ($hasReal) { 'jezero' } else { 'calibration' }
 $exportPath = Join-Path $project "Assets/Jezero/Import/$exportName"
 $prepareMethod = if ($ResumePreparation) { 'Jezero.Editor.PrototypeBuilder.ResumePreparation' } else { 'Jezero.Editor.PrototypeBuilder.CreatePrototype' }
-Invoke-Editor @('-batchmode', '-quit', '-executeMethod', $prepareMethod, '-terrainExport', ('"{0}"' -f $exportPath)) 'prepare.log'
+$prepareArguments = @('-batchmode', '-quit', '-executeMethod', $prepareMethod, '-terrainExport', ('"{0}"' -f $exportPath))
+if ($ReimportTerrain) { $prepareArguments += '-forceTerrainImport' }
+Invoke-Editor $prepareArguments 'prepare.log'
 if ($RunTests) {
     $testResults = Join-Path $logs 'editmode-results.xml'
     if (Test-Path -LiteralPath $testResults) {
@@ -260,7 +264,7 @@ if ($BuildAndroid) {
 }
 Write-Host "Windows workspace: $WindowsWorkspace"
 Write-Host "Logs and test results: $logs"
-Write-Host 'The terrain is calibration data until real source rasters are processed.'
+if ($hasReal) { Write-Host 'Terrain: real Jezero export (Assets/Jezero/Import/jezero).' } else { Write-Host 'Terrain: synthetic calibration data, not Mars. Run the prepare pipeline for real terrain.' }
 if (-not $PrepareOnly) {
     Invoke-Editor @('-executeMethod', 'Jezero.Editor.PrototypeBuilder.OpenPrototype') 'editor.log' -LeaveRunning
 }

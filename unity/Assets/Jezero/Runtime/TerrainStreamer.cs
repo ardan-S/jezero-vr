@@ -4,31 +4,33 @@ using UnityEngine;
 
 namespace Jezero
 {
-    // Coarse context remains visible. Only a bounded neighbourhood loads fine
-    // geometry, colliders and full-resolution textures. Destinations preload.
+    // Lives on the tabletop's Site transform, so tiles are positioned in site
+    // metres and inherit the model's uniform scale and rotation. Coarse context
+    // stays visible everywhere; tiles near the viewer's head (in world metres,
+    // so physically leaning in is the zoom) load full-resolution detail.
     public sealed class TerrainStreamer : MonoBehaviour
     {
         public SiteAsset site;
         public Transform viewer;
-        public float detailedRadius = 150;
+        /// <summary>Head-to-tile-edge distance, in world metres, inside which detailed tiles load.</summary>
+        public float detailRadius = .35f;
         public int mode;
         public int LoadedTiles => detailed.Count;
+        public bool IsSettled => started && pending.Count == 0;
         readonly Dictionary<string, GameObject> detailed = new();
         readonly Dictionary<string, TerrainTile> coarse = new();
         readonly HashSet<string> pending = new();
-        Vector3 focus;
-        bool pinFocus;
-        int generation;
         float nextRefresh;
-        bool needsCleanup;
+        bool needsCleanup, started;
 
-        public void Initialize(SiteAsset asset, Transform cameraTransform)
+        public void Initialize(SiteAsset asset, Transform head)
         {
             site = asset;
-            viewer = cameraTransform;
+            viewer = head;
             foreach (var tile in site.tiles)
             {
-                var go = Instantiate(tile.coarse, tile.position, Quaternion.identity, transform);
+                var go = Instantiate(tile.coarse, transform, false);
+                go.transform.localPosition = tile.position;
                 coarse[tile.id] = go.GetComponent<TerrainTile>();
             }
             StartCoroutine(Cleanup());
@@ -36,24 +38,29 @@ namespace Jezero
         void Update()
         {
             if (site == null || viewer == null || Time.unscaledTime < nextRefresh) return;
-            nextRefresh = Time.unscaledTime + .4f;
-            if (!pinFocus) focus = viewer.position;
+            nextRefresh = Time.unscaledTime + .25f;
             Refresh();
+            started = true;
         }
         float Distance(TileAsset tile)
         {
-            float half = site.manifest.tileSize / 2;
-            var centre = tile.position + new Vector3(half, 0, half);
-            return Vector2.Distance(new Vector2(centre.x, centre.z), new Vector2(focus.x, focus.z));
+            // Distance from the head to the tile's horizontal footprint, in world metres.
+            float size = site.manifest.tileSize;
+            Vector3 head = transform.InverseTransformPoint(viewer.position);
+            float dx = Mathf.Max(tile.position.x - head.x, 0, head.x - (tile.position.x + size));
+            float dz = Mathf.Max(tile.position.z - head.z, 0, head.z - (tile.position.z + size));
+            float dy = head.y - (site.manifest.elevationMax - site.manifest.referenceElevation);
+            return new Vector3(dx, Mathf.Max(dy, 0), dz).magnitude * transform.lossyScale.x;
         }
         void Refresh()
         {
+            float release = detailRadius * 1.25f;
             foreach (var tile in site.tiles)
             {
                 float distance = Distance(tile);
-                if (distance < detailedRadius && !detailed.ContainsKey(tile.id) && !pending.Contains(tile.id))
-                    StartCoroutine(Load(tile, generation));
-                else if (distance > detailedRadius + site.manifest.tileSize && detailed.TryGetValue(tile.id, out var go))
+                if (distance < detailRadius && !detailed.ContainsKey(tile.id) && !pending.Contains(tile.id))
+                    StartCoroutine(Load(tile));
+                else if (distance > release && detailed.TryGetValue(tile.id, out var go))
                 {
                     coarse[tile.id].gameObject.SetActive(true);
                     Destroy(go);
@@ -62,7 +69,7 @@ namespace Jezero
                 }
             }
         }
-        IEnumerator Load(TileAsset tile, int requestGeneration)
+        IEnumerator Load(TileAsset tile)
         {
             pending.Add(tile.id);
             var request = Resources.LoadAsync<GameObject>(tile.detailedResource);
@@ -73,32 +80,20 @@ namespace Jezero
                 Debug.LogError($"Missing detailed terrain asset: {tile.detailedResource}");
                 yield break;
             }
-            if (requestGeneration != generation || Distance(tile) > detailedRadius + site.manifest.tileSize)
+            if (Distance(tile) > detailRadius * 1.25f)
             {
                 needsCleanup = true;
                 yield break;
             }
-            var instance = Instantiate((GameObject)request.asset, tile.position, Quaternion.identity, transform);
+            var instance = Instantiate((GameObject)request.asset, transform, false);
+            instance.transform.localPosition = tile.position;
+            // Walking colliders are not used on the tabletop; static colliders
+            // under a rotating parent would only add physics cost.
+            foreach (var collider in instance.GetComponentsInChildren<Collider>()) collider.enabled = false;
             instance.GetComponent<TerrainTile>().SetMode(mode);
             detailed[tile.id] = instance;
             coarse[tile.id].gameObject.SetActive(false);
-            Physics.SyncTransforms();
         }
-        public IEnumerator PrepareDestination(Vector3 position)
-        {
-            generation++;
-            focus = position;
-            pinFocus = true;
-            // Allow a previous batch to finish, then retry under the new generation.
-            while (pending.Count > 0) yield return null;
-            Refresh();
-            while (pending.Count > 0) yield return null;
-        }
-        public bool HasCollisionAt(Vector3 point)
-        {
-            return Physics.Raycast(point + Vector3.up * 1000, Vector3.down, out _, 2000, 1 << 6);
-        }
-        public void ReleaseDestination() { pinFocus = false; }
         public void SetMode(int value)
         {
             mode = value;

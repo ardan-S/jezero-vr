@@ -70,10 +70,21 @@ namespace Jezero.Tests
             {
                 var detail = Resources.Load<GameObject>(tile.detailedResource);
                 Assert.IsNotNull(detail);
-                Assert.IsNotNull(detail.GetComponentInChildren<MeshCollider>());
+                Assert.IsNull(detail.GetComponentInChildren<Collider>(), "The tabletop needs no terrain colliders");
                 Assert.AreEqual(site.manifest.layers.Length, detail.GetComponent<TerrainTile>().modes.Length);
                 Assert.IsNull(tile.coarse.GetComponent<Collider>());
             }
+            // Import settings come from TileTexturePostprocessor on first import.
+            var first = Resources.Load<GameObject>(site.tiles[0].detailedResource).GetComponent<TerrainTile>();
+            foreach (var material in first.modes)
+            {
+                var texture = (Texture2D)material.GetTexture("_BaseMap");
+                Assert.AreEqual(TextureFormat.BC7, texture.format, texture.name);
+                Assert.Greater(texture.mipmapCount, 1, texture.name);
+                Assert.IsFalse(texture.isReadable, texture.name);
+            }
+            var coarse = site.tiles[0].coarse.GetComponent<TerrainTile>().modes[0].GetTexture("_BaseMap");
+            Assert.LessOrEqual(coarse.width, 129);
         }
     }
 }

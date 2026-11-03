@@ -1,4 +1,83 @@
-# First prototype status — 2 November 2026
+# Prototype status — 3 November 2026
+
+## First real Jezero terrain — 3 November 2026
+
+All three sources are now in `data/raw`. The FU Berlin colour mosaic had to be
+downloaded in a browser (the repository serves a bot-challenge page to scripts);
+its MD5 matches the published `4636322ff7ec25fa20b4247c1161b405`. It is 3-band
+uint8 RGB at 0.25 m on the same Mars 2000 sphere equirectangular projection.
+
+Export (`config/site.json`, no colour substitution):
+- 11.264 km square centred 18.465° N, 77.4497° E; 22 × 22 tiles of 512 m;
+  2 m mesh posts, 1 m texture texels; true vertical scale.
+- 100% valid overlap of DEM, HiRISE monochrome and colour. Elevation
+  −2652.1 to −2346.3 m (≈306 m relief).
+- About 10 minutes on the loan PC (with per-tile progress output); 4.6 GB,
+  5,330 checksummed files; `jezero.cli validate` passes.
+- Spot checks: colour and monochrome tiles register crater-for-crater; the
+  western delta lobes and scarps are clear in `data/qa/candidate_coverage.png`.
+
+Unity (agent workspace, RTX 2060 SUPER, 8 job workers): first import of the 484
+tiles took ~35 minutes (peak Editor working set ~8 GB; 8.6 GB of generated
+assets). **6/6 tests pass on the real terrain**; tabletop scale 1 : 9,387.
+
+Faster importer (ImporterVersion 3): tile PNGs are copied first and imported in
+one batch, with final BC7/mipmap/non-readable settings applied on first import by
+`TileTexturePostprocessor` (previously each PNG was imported three times and
+BC7-compressed twice, with an asset-database refresh per tile). Coarse textures
+are downsampled from the exported PNG bytes, and meshes/materials/prefabs are
+created in `StartAssetEditing` batches of one tile row. Collision meshes are no
+longer imported (the tabletop uses none; the Python export still writes
+`collision.jmesh`). Measured on the real site: texture batch ~1.5 min, tiles
+~4 min, **full prepare + tests 11.1 min (was ~40)**; generated assets 5.3 GB
+(was 8.6 GB). 6/6 tests pass, including a new check that tile textures are BC7,
+mipmapped and non-readable.
+
+Preparation now records an import stamp (importer version + export checksums)
+in the workspace `Library`. Later launches skip the tile import when nothing
+changed (prepare + tests: ~3 min). `-ReimportTerrain` forces a
+full import; bump `ImporterVersion` in `PrototypeBuilder.cs` whenever import
+settings change. The launcher's closing line now names the terrain actually used.
+
+Still unverified: visual appearance in the Editor/headset, frame rate on the
+real site, controller mappings on a Quest 3 (Meta Horizon Link is not yet
+installed on the loan PC), and source registration review
+(`acceptance.sourceRegistrationReviewed` remains false).
+
+## Tabletop pivot on the loan machine — 2 November, evening
+
+Direction changed (see IMPLEMENTATION_DECISIONS.md): tethered Quest 3, a rotatable
+tabletop model at true vertical scale, physical lean-to-zoom, ~10 km target area.
+On the loan PC (RTX 2060 SUPER, no WSL) the agent now runs Windows/Unity directly,
+and the user's first launch passed all 5 Unity tests (including Play mode).
+
+Runtime changes:
+- `TabletopModel`: fixed base column, yawing turntable, and a uniformly scaled
+  `Site` transform (1.2 m model width; lowest valid sample on the table top).
+  North and calibration labels sit on the rotating slab rim.
+- `TerrainStreamer` now lives on the `Site` transform. Detailed tiles load when
+  the head is within `detailRadius` world metres of a tile, so leaning in is the
+  zoom; LODGroups then select by screen size. Walking colliders are disabled.
+- `ExplorerSession`: teleport, landing checks, snap turn and seated offset
+  removed. Either thumbstick rotates the model (90°/s). A/B/trigger unchanged.
+  Recentre places the table in front of the head at eye height − 0.55 m.
+  Desktop mode orbits a camera around the table (mouse drag, scroll/W-S, Q/E).
+- Importer: coarse overview textures raised from 33 px to up to 129 px per tile
+  with texel-centre sampling; Meta Quest Touch Plus OpenXR profile enabled.
+- Play-mode tests cover single camera, true vertical scale, table placement,
+  rotation invariance, and detail loading/release with head distance. The agent ran
+  preparation and tests in a separate workspace (%LOCALAPPDATA%\JezeroVR\AgentCheck):
+  **6/6 EditMode tests passed** (calibration, desktop mode). Headset behaviour,
+  visual appearance and controller mappings are not yet verified on a Quest 3.
+
+Real data: the HiRISE DEM is downloaded. Metadata: Mars 2000 sphere
+equirectangular, 1 m posts, 21.4 × 21.5 km extent, ~66% valid. A conservative
+16 m-block scan finds a fully valid ~12.4 km square centred near 18.465° N,
+77.450° E (relief ≈ 360 m). Imagery overlap is not yet checked; the vertical
+datum and latitude convention still need confirming before `metadata_verified`.
+
+## Earlier entries
+
 
 ## Migration to a loan Windows machine
 

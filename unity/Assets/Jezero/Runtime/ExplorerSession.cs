@@ -1,44 +1,42 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR;
 using UnityEngine.XR.Management;
 using Unity.XR.CoreUtils;
-using UnityEngine.XR.Interaction.Toolkit.Locomotion;
-using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
 namespace Jezero
 {
+    // Tabletop session: the visitor stands (or sits) at a turntable holding the
+    // whole site at true relative scale. Thumbsticks rotate the model; zoom is
+    // physical (lean in). Desktop mode orbits a camera around the table instead.
     public sealed class ExplorerSession : MonoBehaviour
     {
         public SiteAsset site;
         public Camera ViewCamera => view;
+        public TabletopModel Table => table;
+        public TerrainStreamer Terrain => terrain;
         public int CurrentMode => mode;
         public bool IsReady { get; private set; }
-        SurfaceGrid grid;
+        public const float RotationSpeed = 90; // degrees per second at full thumbstick deflection
         TerrainStreamer terrain;
+        TabletopModel table;
         VisitorPanel panel;
         XROrigin origin;
         Camera view;
-        GameObject offset;
         TrackedPoseDriver headDriver;
         Transform rightHand;
-        TeleportationProvider teleport;
         LineRenderer rayLine;
-        Image fade;
-        Text warning;
-        InputAction headPosition, headRotation, handPosition, handRotation, handTracked, trigger, cycle, menu, axis;
+        InputAction headPosition, headRotation, handPosition, handRotation, handTracked, trigger, cycle, menu, rightStick, leftStick;
         readonly List<InputAction> actions = new();
-        readonly Vector3[] arcPoints = new Vector3[65];
         int mode;
-        float pitch, nextTurn, visitStarted, fps, seatedOffset;
-        bool travelling, seated, operatorVisible, forceDesktop;
-        string message = "Loading terrain";
+        float orbitYaw, orbitPitch = 50, orbitDistance = 1.5f, fps, visitStarted;
+        Vector3 orbitFocus;
+        SurfaceGrid grid;
+        bool operatorVisible, forceDesktop, placedForXR;
         bool vr => !forceDesktop && XRSettings.isDeviceActive;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -64,24 +62,23 @@ namespace Jezero
                 enabled = false;
                 return;
             }
-            grid = new SurfaceGrid(site);
             // This application owns its main view. An extra scene camera would
             // render a different image from the camera used for pointer rays.
             foreach (var camera in FindObjectsByType<Camera>(FindObjectsSortMode.None))
                 if (camera.targetTexture == null) camera.enabled = false;
             foreach (var listener in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
                 listener.enabled = false;
+            grid = new SurfaceGrid(site);
             CreateRig();
             CreateEnvironment();
-            terrain = new GameObject("Terrain").AddComponent<TerrainStreamer>();
-            terrain.detailedRadius = Application.platform == RuntimePlatform.Android ? 100 : 155;
+            table = new GameObject("Tabletop").AddComponent<TabletopModel>();
+            table.Initialize(site.manifest);
+            terrain = table.SiteRoot.gameObject.AddComponent<TerrainStreamer>();
             terrain.Initialize(site, view.transform);
             panel = new GameObject("Field guide", typeof(RectTransform)).AddComponent<VisitorPanel>();
             panel.Initialize(this, site);
             panel.SetDesktopMode(!vr);
-            CreateOverlay();
-            visitStarted = Time.unscaledTime;
-            GoToViewpoint(0);
+            ResetVisit();
         }
         InputAction Action(string name, string binding, InputActionType type = InputActionType.Value)
         {
@@ -95,17 +92,18 @@ namespace Jezero
             var rig = new GameObject("XR Origin");
             rig.SetActive(false);
             origin = rig.AddComponent<XROrigin>();
-            offset = new GameObject("Camera Floor Offset");
+            var offset = new GameObject("Camera Floor Offset");
             offset.transform.SetParent(rig.transform, false);
             origin.CameraFloorOffsetObject = offset;
             var cameraObject = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             cameraObject.tag = "MainCamera";
             cameraObject.transform.SetParent(offset.transform, false);
             view = cameraObject.GetComponent<Camera>();
-            view.nearClipPlane = .08f;
-            view.farClipPlane = Mathf.Max(1500, site.manifest.width * 1.5f);
+            // Leaning close to a miniature needs a short near plane.
+            view.nearClipPlane = .005f;
+            view.farClipPlane = 100;
             origin.Camera = view;
-            origin.CameraYOffset = 1.7f;
+            origin.CameraYOffset = 1.6f;
             origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Floor;
             headPosition = Action("Head position", "<XRHMD>/centerEyePosition");
             headRotation = Action("Head rotation", "<XRHMD>/centerEyeRotation");
@@ -116,23 +114,18 @@ namespace Jezero
             handPosition = Action("Right hand position", "<XRController>{RightHand}/devicePosition");
             handRotation = Action("Right hand rotation", "<XRController>{RightHand}/deviceRotation");
             handTracked = Action("Right hand tracked", "<XRController>{RightHand}/isTracked", InputActionType.Button);
-            trigger = Action("Teleport", "<XRController>{RightHand}/triggerPressed", InputActionType.Button);
-            cycle = Action("Cycle view", "<XRController>{RightHand}/primaryButton", InputActionType.Button);
-            menu = Action("Reposition panel", "<XRController>{RightHand}/secondaryButton", InputActionType.Button);
-            axis = Action("Snap turn / viewpoint", "<XRController>{RightHand}/primary2DAxis");
-            rightHand = new GameObject("Right teleport pointer").transform;
+            trigger = Action("Select", "<XRController>{RightHand}/{TriggerButton}", InputActionType.Button);
+            cycle = Action("Cycle view", "<XRController>{RightHand}/{PrimaryButton}", InputActionType.Button);
+            menu = Action("Reposition panel", "<XRController>{RightHand}/{SecondaryButton}", InputActionType.Button);
+            rightStick = Action("Rotate model (right)", "<XRController>{RightHand}/{Primary2DAxis}");
+            leftStick = Action("Rotate model (left)", "<XRController>{LeftHand}/{Primary2DAxis}");
+            rightHand = new GameObject("Right pointer").transform;
             rightHand.SetParent(offset.transform, false);
-            rig.AddComponent<XRBodyTransformer>().xrOrigin = origin;
-            // The mediator finds the configured transformer in Awake when the
-            // rig activates; its xrOrigin setter cannot run before that point.
-            rig.AddComponent<LocomotionMediator>();
-            teleport = rig.AddComponent<TeleportationProvider>();
             rig.SetActive(true);
-            if (!vr) view.transform.localPosition = Vector3.up * 1.7f;
-            var pointer = new GameObject("Teleport arc");
+            var pointer = new GameObject("Pointer ray");
             rayLine = pointer.AddComponent<LineRenderer>();
-            rayLine.startWidth = .012f;
-            rayLine.endWidth = .008f;
+            rayLine.startWidth = .006f;
+            rayLine.endWidth = .003f;
             rayLine.material = new Material(site.pointerMaterial);
             rayLine.material.color = new Color(.2f, .85f, .9f);
             rayLine.positionCount = 0;
@@ -141,40 +134,16 @@ namespace Jezero
         {
             RenderSettings.ambientLight = new Color(.52f, .48f, .43f);
             view.clearFlags = CameraClearFlags.SolidColor;
-            view.backgroundColor = site.manifest.isCalibration ? new Color(.13f, .20f, .26f) : new Color(.48f, .32f, .23f);
-            if (site.skybox != null)
-            {
-                RenderSettings.skybox = site.skybox;
-                view.clearFlags = CameraClearFlags.Skybox;
-            }
+            view.backgroundColor = site.manifest.isCalibration ? new Color(.13f, .20f, .26f) : new Color(.10f, .09f, .10f);
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.intensity = 1;
+            // Fixed in the room: rotating the model moves its shading, a useful relief cue.
             sun.transform.rotation = Quaternion.Euler(40, -35, 0);
             sun.shadows = LightShadows.None;
             RenderSettings.sun = sun;
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 72;
-        }
-        void CreateOverlay()
-        {
-            var go = new GameObject("Comfort and provenance", typeof(RectTransform), typeof(Canvas));
-            var canvas = go.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            go.transform.SetParent(view.transform, false);
-            go.transform.localPosition = new Vector3(0, 0, .35f);
-            go.transform.localScale = Vector3.one * .0008f;
-            go.GetComponent<RectTransform>().sizeDelta = new Vector2(1500, 1000);
-            var black = VisitorPanel.Element("Fade", go.transform, 0, 0, 1600, 1200);
-            fade = black.AddComponent<Image>();
-            fade.color = Color.black;
-            var label = VisitorPanel.Element("Status", go.transform, 0, 235, 620, 120);
-            warning = label.AddComponent<Text>();
-            warning.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            warning.fontSize = 17;
-            warning.alignment = TextAnchor.MiddleCenter;
-            warning.color = new Color(1, .78f, .42f);
-            warning.raycastTarget = false;
+            Application.targetFrameRate = vr ? -1 : 72;
         }
         void Update()
         {
@@ -183,29 +152,37 @@ namespace Jezero
             panel.SetDesktopMode(!vr);
             if (vr)
             {
+                // Tracking starts after Start; place the table once the head pose is real.
+                if (!placedForXR && view.transform.localPosition.sqrMagnitude > .01f)
+                {
+                    placedForXR = true;
+                    Recentre();
+                }
                 rightHand.localPosition = handPosition.ReadValue<Vector3>();
                 rightHand.localRotation = handRotation.ReadValue<Quaternion>();
-                Vector2 stick = axis.ReadValue<Vector2>();
-                if (Time.unscaledTime > nextTurn && Mathf.Abs(stick.x) > .7f)
-                {
-                    SnapTurn(Mathf.Sign(stick.x) * 30);
-                    nextTurn = Time.unscaledTime + .35f;
-                }
+                RotateFromStick(rightStick.ReadValue<Vector2>().x + leftStick.ReadValue<Vector2>().x);
                 if (cycle.WasPressedThisFrame()) SetMode((mode + 1) % site.manifest.layers.Length);
-                if (menu.WasPressedThisFrame()) panel.PlaceInFront(view);
+                if (menu.WasPressedThisFrame()) panel.PlaceBeside(view);
                 if (handTracked.IsPressed()) UpdatePointer(new Ray(rightHand.position, rightHand.forward), trigger.WasReleasedThisFrame());
                 else rayLine.positionCount = 0;
             }
             else UpdateDesktop();
             fps = Mathf.Lerp(fps, 1 / Mathf.Max(.001f, Time.unscaledDeltaTime), .02f);
-            bool onSafeGround = grid.TrySample(view.transform.position.x, view.transform.position.z, true, out _);
-            warning.enabled = vr;
-            warning.text = (site.manifest.isCalibration ? "CALIBRATION · SYNTHETIC TEST DATA · NOT MARS\n" : "") +
-                           (!onSafeGround && !travelling ? "Outside the validated landing area. Return to a viewpoint.\n" : "");
-            // This is an in-scene terrain cue; the headset guardian owns physical safety.
+            if (!IsReady && terrain.IsSettled)
+            {
+                IsReady = true;
+                Debug.Log($"[Jezero] Tabletop ready ({(vr ? "XR" : "Desktop")}), scale 1:{1 / table.Scale:N0}, {terrain.LoadedTiles} detailed tiles loaded.");
+            }
             int seconds = Mathf.FloorToInt(Time.unscaledTime - visitStarted);
-            panel.SetStatus($"{seconds / 60:00}:{seconds % 60:00}  ·  {(seated ? "seated" : "standing")}\n{message}" +
-                (!onSafeGround && !travelling ? "\nOutside the validated landing area. Return to a viewpoint." : ""));
+            panel.SetStatus($"{seconds / 60:00}:{seconds % 60:00} · {terrain.LoadedTiles}/{site.tiles.Length} detailed tiles");
+        }
+        void RotateFromStick(float x)
+        {
+            x = Mathf.Clamp(x, -1, 1);
+            if (Mathf.Abs(x) < .15f) return;
+            // Pushing right turns the near edge of the model to the right.
+            float amount = Mathf.Sign(x) * Mathf.InverseLerp(.15f, 1, Mathf.Abs(x));
+            table.Rotate(-amount * RotationSpeed * Time.unscaledDeltaTime);
         }
         void UpdateDesktop()
         {
@@ -220,63 +197,96 @@ namespace Jezero
                 if (keyboard.cKey.wasPressedThisFrame) SetMode((mode + 1) % site.manifest.layers.Length);
                 if (keyboard.rKey.wasPressedThisFrame) ResetVisit();
                 if (keyboard.mKey.wasPressedThisFrame) panel.ToggleDesktopVisibility();
-                if (keyboard.qKey.wasPressedThisFrame) SnapTurn(-30);
-                if (keyboard.eKey.wasPressedThisFrame) SnapTurn(30);
                 if (keyboard.f1Key.wasPressedThisFrame) operatorVisible = !operatorVisible;
                 if (keyboard.f12Key.wasPressedThisFrame)
                     ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "prototype.png"));
+                // Keyboard stands in for the thumbstick.
+                float stick = (keyboard.eKey.isPressed || keyboard.dKey.isPressed ? 1 : 0) - (keyboard.qKey.isPressed || keyboard.aKey.isPressed ? 1 : 0);
+                RotateFromStick(stick);
+                // W/S stand in for leaning closer or further away.
+                float lean = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
+                if (lean != 0) orbitDistance *= 1 - lean * .9f * Time.unscaledDeltaTime;
             }
-            if (mouse == null) return;
-            if (panel.ContainsDesktopPointer(mouse.position.ReadValue()))
+            if (keyboard != null)
             {
-                rayLine.positionCount = 0;
-                return;
+                // Arrow keys pan across the model, faster when further away.
+                Vector2 pan = new Vector2((keyboard.rightArrowKey.isPressed ? 1 : 0) - (keyboard.leftArrowKey.isPressed ? 1 : 0),
+                                          (keyboard.upArrowKey.isPressed ? 1 : 0) - (keyboard.downArrowKey.isPressed ? 1 : 0));
+                if (pan != Vector2.zero) Pan(pan * orbitDistance * Time.unscaledDeltaTime);
             }
-            if (mouse.rightButton.isPressed)
+            if (mouse != null && !panel.ContainsDesktopPointer(mouse.position.ReadValue()))
             {
-                Vector2 delta = mouse.delta.ReadValue() * .08f;
-                pitch = Mathf.Clamp(pitch - delta.y, -70, 70);
-                origin.transform.Rotate(Vector3.up, delta.x, Space.World);
-                view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+                Vector2 delta = mouse.delta.ReadValue();
+                bool panning = mouse.middleButton.isPressed || (keyboard != null && keyboard.shiftKey.isPressed && mouse.leftButton.isPressed);
+                if (panning) Pan(-delta * orbitDistance * .0012f);
+                else if (mouse.rightButton.isPressed || mouse.leftButton.isPressed)
+                {
+                    orbitYaw += delta.x * .2f;
+                    orbitPitch = Mathf.Clamp(orbitPitch - delta.y * .2f, 5, 89);
+                }
+                float scroll = mouse.scroll.ReadValue().y;
+                if (scroll != 0) ZoomTowards(mouse.position.ReadValue(), Mathf.Pow(.9985f, scroll));
             }
-            Ray ray = view.ScreenPointToRay(mouse.position.ReadValue());
-            UpdatePointer(ray, mouse.leftButton.wasPressedThisFrame);
+            rayLine.positionCount = 0;
+            ApplyOrbit();
+        }
+        // The orbit focus is kept in table space (offset from the top centre) so it
+        // follows the table if it is recentred; it never leaves the model area.
+        Vector3 FocusWorld => table.transform.TransformPoint(table.transform.InverseTransformPoint(table.TopCentre) + orbitFocus);
+        void Pan(Vector2 screenDelta)
+        {
+            var yaw = Quaternion.Euler(0, orbitYaw, 0);
+            orbitFocus += yaw * new Vector3(screenDelta.x, 0, screenDelta.y);
+            ClampFocus();
+        }
+        void ZoomTowards(Vector2 screenPoint, float factor)
+        {
+            // Zoom about the point under the cursor, as in map viewers.
+            var ray = view.ScreenPointToRay(screenPoint);
+            var plane = new Plane(table.transform.up, FocusWorld);
+            if (plane.Raycast(ray, out float enter))
+            {
+                Vector3 hit = table.transform.InverseTransformDirection(ray.GetPoint(enter) - FocusWorld);
+                orbitFocus += new Vector3(hit.x, 0, hit.z) * (1 - factor);
+                ClampFocus();
+            }
+            orbitDistance *= factor;
+        }
+        void ClampFocus()
+        {
+            float half = table.modelWidth / 2;
+            orbitFocus = new Vector3(Mathf.Clamp(orbitFocus.x, -half, half), 0, Mathf.Clamp(orbitFocus.z, -half, half));
+        }
+        float SurfaceHeightAt(Vector3 world)
+        {
+            // Sample the measured surface so close-up views stay above the terrain.
+            Vector3 site = table.WorldToSite(world);
+            return grid.TrySample(site.x, site.z, false, out float height)
+                ? table.SiteToWorld(new Vector3(site.x, height, site.z)).y : table.TopCentre.y;
+        }
+        void ApplyOrbit()
+        {
+            orbitDistance = Mathf.Clamp(orbitDistance, .008f, 4);
+            var target = FocusWorld;
+            target.y = SurfaceHeightAt(target);
+            var rotation = table.transform.rotation * Quaternion.Euler(orbitPitch, orbitYaw, 0);
+            var position = target - rotation * Vector3.forward * orbitDistance;
+            position.y = Mathf.Max(position.y, SurfaceHeightAt(position) + .004f);
+            view.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position, table.transform.up));
         }
         void UpdatePointer(Ray ray, bool activate)
         {
-            if (travelling) { rayLine.positionCount = 0; return; }
-            if (Physics.Raycast(ray, out var ui, 8, 1 << 5))
+            if (Physics.Raycast(ray, out var ui, 4, 1 << 5))
             {
                 rayLine.positionCount = 2;
                 rayLine.SetPositions(new[] { ray.origin, ui.point });
+                rayLine.material.color = new Color(.2f, .9f, .8f);
                 if (activate) VisitorPanel.Click(ray);
                 return;
             }
-            arcPoints[0] = ray.origin;
-            int pointCount = 1;
-            Vector3 previous = ray.origin;
-            Vector3 velocity = ray.direction * 18;
-            bool found = false;
-            Vector3 destination = default;
-            for (int i = 1; i < 65; i++)
-            {
-                float t = i * .07f;
-                Vector3 next = ray.origin + velocity * t + .5f * Physics.gravity * t * t;
-                if (Physics.Linecast(previous, next, out var hit, 1 << 6))
-                {
-                    arcPoints[pointCount++] = hit.point;
-                    found = grid.TrySample(hit.point.x, hit.point.z, true, out float height);
-                    destination = new Vector3(hit.point.x, height, hit.point.z);
-                    break;
-                }
-                arcPoints[pointCount++] = next;
-                previous = next;
-            }
-            rayLine.positionCount = pointCount;
-            for (int i = 0; i < pointCount; i++) rayLine.SetPosition(i, arcPoints[i]);
-            rayLine.material.color = found ? new Color(.2f, .9f, .8f) : new Color(1, .4f, .25f);
-            if (activate && found) StartCoroutine(Travel(destination, origin.transform.eulerAngles.y));
-            else if (activate) message = "Choose flatter, supported terrain";
+            rayLine.positionCount = 2;
+            rayLine.SetPositions(new[] { ray.origin, ray.origin + ray.direction * .25f });
+            rayLine.material.color = new Color(.2f, .85f, .9f, .5f);
         }
         public void SetMode(int value)
         {
@@ -284,85 +294,33 @@ namespace Jezero
             terrain.SetMode(mode);
             panel.SetMode(mode);
         }
-        public void GoToViewpoint(int index)
+        /// <summary>Move the table in front of the visitor, at a height suited to their current eye level.</summary>
+        public void Recentre()
         {
-            if (travelling || index < 0 || index >= site.manifest.viewpoints.Length) return;
-            var point = site.manifest.viewpoints[index];
-            StartCoroutine(Travel(point.Position, point.yaw));
+            if (vr) table.PlaceInFrontOf(view.transform.position, view.transform.forward);
+            else
+            {
+                table.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                table.SetTableHeight(.9f);
+            }
+            panel.PlaceBeside(view);
         }
         public void ResetVisit()
         {
-            if (travelling) return;
             SetMode(0);
+            table.SetYaw(0);
             visitStarted = Time.unscaledTime;
-            GoToViewpoint(0);
+            Recentre();
+            orbitFocus = Vector3.zero;
+            SetDesktopOrbit(0, 50, 1.5f);
         }
-        public void ToggleSeated()
+        /// <summary>Desktop stand-in for walking around and leaning over the table.</summary>
+        public void SetDesktopOrbit(float yaw, float pitch, float distance)
         {
-            seated = !seated;
-            if (vr)
-            {
-                // An explicit visitor action changes the origin offset; never rescale the world.
-                float adjustment = seated ? Mathf.Max(0, 1.65f - origin.CameraInOriginSpaceHeight) : -seatedOffset;
-                origin.transform.position += Vector3.up * adjustment;
-                seatedOffset = seated ? adjustment : 0;
-            }
-            panel.PlaceInFront(view);
-        }
-        void SnapTurn(float degrees)
-        {
-            if (!travelling) origin.RotateAroundCameraUsingOriginUp(degrees);
-        }
-        IEnumerator Travel(Vector3 point, float yaw)
-        {
-            if (!grid.TrySample(point.x, point.z, true, out float height))
-            { message = "Landing area is not validated"; yield break; }
-            travelling = true;
-            IsReady = false;
-            message = "Preparing destination";
-            yield return Fade(1);
-            yield return terrain.PrepareDestination(point);
-            if (!terrain.HasCollisionAt(point))
-            {
-                message = "Destination collider unavailable";
-                terrain.ReleaseDestination();
-                yield return Fade(0);
-                travelling = false;
-                yield break;
-            }
-            point.y = height;
-            if (vr)
-            {
-                var request = new TeleportRequest { destinationPosition = point + Vector3.up * seatedOffset, destinationRotation = Quaternion.Euler(0, yaw, 0),
-                    matchOrientation = MatchOrientation.TargetUpAndForward, requestTime = Time.time };
-                if (!teleport.QueueTeleportRequest(request)) message = "Teleport request rejected";
-                yield return null;
-                yield return null;
-            }
-            else
-            {
-                pitch = 0;
-                view.transform.localRotation = Quaternion.identity;
-                origin.transform.rotation = Quaternion.Euler(0, yaw, 0);
-                origin.MoveCameraToWorldLocation(point + Vector3.up * 1.7f);
-            }
-            terrain.ReleaseDestination();
-            panel.PlaceInFront(view);
-            message = "Ready to explore";
-            yield return Fade(0);
-            travelling = false;
-            IsReady = true;
-            Debug.Log($"[Jezero] Ready to explore ({(vr ? "XR" : "Desktop")}), {terrain.LoadedTiles} detailed tiles loaded.");
-        }
-        IEnumerator Fade(float target)
-        {
-            float start = fade.color.a;
-            for (float t = 0; t < .12f; t += Time.unscaledDeltaTime)
-            {
-                fade.color = new Color(0, 0, 0, Mathf.Lerp(start, target, t / .12f));
-                yield return null;
-            }
-            fade.color = new Color(0, 0, 0, target);
+            orbitYaw = yaw;
+            orbitPitch = Mathf.Clamp(pitch, 5, 89);
+            orbitDistance = distance;
+            if (!vr) ApplyOrbit();
         }
         void OnGUI()
         {
@@ -370,10 +328,12 @@ namespace Jezero
             GUILayout.BeginArea(new Rect(Mathf.Max(12, Screen.width - 412), 64, 400, 240), GUI.skin.box);
             GUILayout.Label("Demonstrator controls · desktop only");
             GUILayout.Label($"{fps:F0} fps (indicative) · {terrain.LoadedTiles} fine tiles · {(vr ? "XR" : "Desktop")}");
+            GUILayout.Label($"Detail radius {terrain.detailRadius:F2} m · scale 1:{1 / table.Scale:N0}");
             GUILayout.Label(site.manifest.warning);
             if (GUILayout.Button("Reset visitor")) ResetVisit();
-            if (GUILayout.Button("Lower terrain budget")) terrain.detailedRadius = site.manifest.tileSize * 1.4f;
-            if (GUILayout.Button("Higher terrain budget")) terrain.detailedRadius = site.manifest.tileSize * 2.2f;
+            if (GUILayout.Button("Recentre table on headset")) Recentre();
+            if (GUILayout.Button("Lower terrain budget")) terrain.detailRadius = Mathf.Max(.15f, terrain.detailRadius * .7f);
+            if (GUILayout.Button("Higher terrain budget")) terrain.detailRadius = Mathf.Min(3, terrain.detailRadius / .7f);
             GUILayout.EndArea();
         }
         void OnDestroy()

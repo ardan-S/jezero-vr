@@ -1,5 +1,36 @@
 # Implementation decisions and pending dependencies
 
+## Direction change — 2 November 2026 (supersedes conflicting items below)
+
+The user set a new presentation and hardware direction. Where it conflicts with
+the design brief (§1 "standing on Mars", §5 walking/teleport journey, §6
+standalone deployment), this section wins. Data provenance, registration and
+"same geometry for every view" requirements are unchanged.
+
+- **Headset:** Meta Quest 3 with Touch Plus controllers.
+- **Deployment:** tethered PC VR (Quest Link / Air Link to a Windows PC), not a
+  standalone Android build. The Android path is retained but deprioritised.
+- **Development machine:** a loan Windows PC with an NVIDIA RTX 2060 SUPER (8 GB).
+  The agent runs directly on Windows here (no WSL), and USGS sources are reachable.
+- **Presentation:** a **tabletop model** viewed from a satellite-style overview.
+  The whole site is visible as a miniature on a virtual table, not explored at
+  1:1 eye level. **Vertical scale is true (1×); data stays unchanged.** An
+  explicitly labelled exaggeration option may be considered later, not now.
+- **Area:** aim for roughly **10 × 10 km**, the largest area that keeps
+  HiRISE-level resolution, guided by the actual DEM/imagery coverage. Jezero was
+  chosen for its HiRISE DEM coverage and USGS mosaics.
+- **Table:** start with a ~1.2 m model at ~0.9 m height; tune in the headset.
+- **Geometry:** meshes, not Unity Terrain, so the model can rotate as a whole.
+- **Rotation:** the thumbstick yaws the model about its vertical centre axis.
+- **Zoom:** physical — the visitor leans or walks closer to see detail. No
+  scripted zoom; detail/LOD must follow head distance in model space.
+- **Labels:** popup labels/text when the visitor is close to a feature. Wanted,
+  but explicitly end-of-development work.
+- Consequently teleportation, landing grids, eye-height/seated adjustment and
+  per-tile collision for walking are no longer core features.
+
+## Original direction
+
 Recorded from the user's direction on 31 October 2026. The design brief remains
 the scientific and functional specification.
 

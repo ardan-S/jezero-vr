@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from rasterio.enums import Resampling
 from scipy.ndimage import map_coordinates
 
 from .geospatial import inspect, local_mars_crs, read_nodes, sha256
@@ -48,7 +49,7 @@ def choose_viewpoints(safe, heights, spacing, xmin, zmin):
             for i, (r, c) in enumerate(chosen)]
 
 
-def export(output, heights, valid, config, imagery=None, provenance=None, fixture=False):
+def export(output, heights, valid, config, imagery=None, provenance=None, fixture=False, colour_substitute=False):
     output = Path(output)
     if output.exists() and any(output.iterdir()):
         raise ValueError(f"Output is not empty: {output}. Use a new directory to avoid stale or mixed assets.")
@@ -85,7 +86,8 @@ def export(output, heights, valid, config, imagery=None, provenance=None, fixtur
         "viewpoints": choose_viewpoints(safe, local_heights, spacing, -width / 2, -width / 2),
         "credits": "Synthetic mathematical calibration surface; no Mars data loaded." if fixture else "Geometry/monochrome: USGS Mars 2020 HiRISE products. Colour: ESA/NASA/DLR/JPL/USGS/FUB/S.Walter; CC BY-NC-SA 4.0; https://doi.org/10.17169/refubium-45286. Cropped, reprojected and tiled. See bundled source manifest for provenance.",
         "layers": [
-            {"id": "colour", "title": "Calibration colour" if fixture else "Colourised HiRISE–HRSC", "legend": "Synthetic calibration pattern" if fixture else "HiRISE detail with HRSC colour; not direct high-resolution true colour"},
+            {"id": "colour", "title": "Calibration colour" if fixture else ("Colour pending — HiRISE monochrome shown" if colour_substitute else "Colourised HiRISE–HRSC"),
+             "legend": "Synthetic calibration pattern" if fixture else ("The FU Berlin colour mosaic was not available for this export; this slot repeats the HiRISE monochrome image" if colour_substitute else "HiRISE detail with HRSC colour; not direct high-resolution true colour")},
             {"id": "monochrome", "title": "Calibration monochrome" if fixture else "HiRISE monochrome", "legend": "Synthetic calibration pattern" if fixture else "Orthorectified HiRISE imagery"},
             {"id": "elevation", "title": "Elevation", "legend": f"{lo:.1f} to {hi:.1f} m | {config.get('vertical_reference', 'Calibration reference')} | viridis"},
             {"id": "slope", "title": "Slope", "legend": "0 to 45 degrees | magma | values above 45 saturate; invalid derivatives are transparent"}
@@ -102,7 +104,11 @@ def export(output, heights, valid, config, imagery=None, provenance=None, fixtur
     tw = int(round(tile_m / float(config["texture_spacing_m"]))) + 1
     if tw > 4097:
         raise ValueError("Texture exceeds the prototype's 4K tile budget")
-    for r in range((heights.shape[0] - 1) // cells):
+    import sys
+    import time
+    started, rows = time.monotonic(), (heights.shape[0] - 1) // cells
+    total = rows * ((heights.shape[1] - 1) // cells)
+    for r in range(rows):
         for c in range((heights.shape[1] - 1) // cells):
             region = np.s_[r*cells:(r+1)*cells+1, c*cells:(c+1)*cells+1]
             tile_valid = valid[region]
@@ -131,8 +137,9 @@ def export(output, heights, valid, config, imagery=None, provenance=None, fixtur
             else:
                 bounds = (-width/2+c*tile_m, -width/2+r*tile_m, -width/2+(c+1)*tile_m, -width/2+(r+1)*tile_m)
                 for mode, path in imagery.items():
-                    bands = (1, 2, 3) if mode == "colour" else (1,)
-                    data, image_valid = read_nodes(path, config["local_crs"], bounds, config["texture_spacing_m"], bands)
+                    bands = (1, 2, 3) if mode == "colour" and not colour_substitute else (1,)
+                    # Area-average when the texture is coarser than the source pixels, avoiding aliasing.
+                    data, image_valid = read_nodes(path, config["local_crs"], bounds, config["texture_spacing_m"], bands, Resampling.average)
                     if len(bands) == 1:
                         data = np.repeat(data, 3, axis=0)
                     images[mode] = np.moveaxis(np.clip(np.nan_to_num(data), 0, 255).astype(np.uint8), 0, -1)
@@ -144,6 +151,11 @@ def export(output, heights, valid, config, imagery=None, provenance=None, fixtur
                     mode_alpha = np.minimum(alpha, (resample_nodes(slope_valid[region].astype(float), tw) > .999).astype(np.uint8)*255)
                 Image.fromarray(np.flipud(np.dstack([rgb, mode_alpha]))).save(folder / f"{mode}.png")
             manifest["tiles"].append({"id": key, "x": -width/2+c*tile_m, "z": -width/2+r*tile_m, "lodSteps": steps})
+            if not fixture:
+                done = r * (total // rows) + c + 1
+                elapsed = time.monotonic() - started
+                print(f"[export] {key} {done}/{total} · {elapsed/60:.1f} min elapsed · ~{elapsed/done*(total-done)/60:.0f} min left",
+                      file=sys.stderr, flush=True)
     save_json(output / "manifest.json", manifest)
     save_json(output / "checksums.json", {p.relative_to(output).as_posix(): sha256(p) for p in sorted(output.rglob("*")) if p.is_file()})
     return manifest
@@ -162,12 +174,18 @@ def calibration(output):
     return export(output, h, valid, config, fixture=True)
 
 
-def prepare(root, config_path, output):
+def prepare(root, config_path, output, allow_missing_colour=False):
+    """Export a verified crop. With allow_missing_colour, an absent colour mosaic is
+    replaced by the monochrome image in the colour slot, explicitly labelled as such."""
     import rasterio
     root = Path(root)
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))
     sources = json.loads((root / "data/sources.json").read_text(encoding="utf-8"))["sources"]
     paths = {s["id"]: root / "data/raw" / s["filename"] for s in sources}
+    colour_substitute = allow_missing_colour and not paths["fub_hirise_hrsc_colour"].is_file()
+    if colour_substitute:
+        del paths["fub_hirise_hrsc_colour"]
+        sources = [s for s in sources if s["id"] != "fub_hirise_hrsc_colour"]
     missing = [str(p) for p in paths.values() if not p.is_file()]
     if missing:
         raise ValueError("Missing source rasters:\n" + "\n".join(missing))
@@ -194,7 +212,7 @@ def prepare(root, config_path, output):
         raise ValueError("Crop width must be a positive whole number of tiles")
     bounds = (-width/2, -width/2, width/2, width/2)
     h, valid = read_nodes(paths["usgs_hirise_dem"], local, bounds, config["spacing_m"])
-    for key in ["usgs_hirise_monochrome", "fub_hirise_hrsc_colour"]:
+    for key in [k for k in ["usgs_hirise_monochrome", "fub_hirise_hrsc_colour"] if k in paths]:
         _, mask = read_nodes(paths[key], local, bounds, config["spacing_m"], (1,2,3) if "colour" in key else (1,))
         valid &= mask
     qa = root / "data/qa"
@@ -206,9 +224,12 @@ def prepare(root, config_path, output):
     provenance = {"config": config, "sources": sources, "metadata": metadata,
                   "software": {name: version(name) for name in ["numpy", "rasterio", "pyproj", "Pillow", "scipy", "matplotlib"]},
                   "sha256": {key: sha256(path) for key, path in paths.items()},
-                  "coordinateMapping": "Unity X=east, Y=elevation minus referenceElevation, Z=north; no scale exaggeration"}
+                  "coordinateMapping": "Unity X=east, Y=elevation minus referenceElevation, Z=north; no scale exaggeration",
+                  "colourSubstitutedByMonochrome": colour_substitute}
+    colour = paths["usgs_hirise_monochrome"] if colour_substitute else paths["fub_hirise_hrsc_colour"]
     return export(output, h[0], valid, config,
-                  {"colour": paths["fub_hirise_hrsc_colour"], "monochrome": paths["usgs_hirise_monochrome"]}, provenance)
+                  {"colour": colour, "monochrome": paths["usgs_hirise_monochrome"]}, provenance,
+                  colour_substitute=colour_substitute)
 
 
 def make_qa(heights, valid, spacing, output):

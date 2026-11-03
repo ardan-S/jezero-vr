@@ -45,15 +45,15 @@ namespace Jezero
             gameObject.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 10;
             var rect = GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(960, 640);
-            transform.localScale = Vector3.one * .0017f;
+            transform.localScale = Vector3.one * .0008f;
             gameObject.layer = 5;
             var background = gameObject.AddComponent<Image>();
             background.color = Ink;
             var blocker = gameObject.AddComponent<BoxCollider>();
             blocker.size = new Vector3(960, 640, 1);
-            Label("JEZERO / FIELD EXPLORER", -425, 270, 850, 38, 29, Amber);
-            subtitle = Label(asset.manifest.isCalibration ? "CALIBRATION LAB · SYNTHETIC SURFACE · NOT MARS" : "WESTERN JEZERO · DATA-DERIVED TERRAIN · 1:1 SCALE",
-                             -425, 230, 850, 28, 17, asset.manifest.isCalibration ? Amber : White);
+            Label("JEZERO / TABLETOP EXPLORER", -425, 270, 850, 38, 29, Amber);
+            subtitle = Label((asset.manifest.isCalibration ? "CALIBRATION LAB · SYNTHETIC SURFACE · NOT MARS\n" : "WESTERN JEZERO · DATA-DERIVED TERRAIN\n") + ScaleText(controller.Table.Scale),
+                             -425, 232, 850, 46, 17, asset.manifest.isCalibration ? Amber : White);
             Label("One landscape. Four ways to observe it.", -425, 181, 850, 30, 22, White);
             modeLabels = new Text[4];
             string[] labels = { "1  COLOUR", "2  MONO", "3  ELEVATION", "4  SLOPE" };
@@ -66,16 +66,11 @@ namespace Jezero
             legend = Label("", -425, 22, 850, 55, 17, White);
             var gradientObject = Element("Legend", transform, 0, -40, 850, 12);
             gradient = gradientObject.AddComponent<RawImage>();
-            Label("EXPLORE A VIEWPOINT", -425, -88, 850, 26, 16, Amber);
-            for (int i = 0; i < Mathf.Min(4, site.manifest.viewpoints.Length); i++)
-            {
-                int index = i;
-                Button(site.manifest.viewpoints[i].name, -318 + 212*i, -135, 196, 48, () => session.GoToViewpoint(index));
-            }
-            Label("LOOK around · POINT + TRIGGER to teleport · A cycles views · B moves this panel\nDesktop: drag right mouse to look · click terrain to teleport · Q/E turn · R resets",
-                  -425, -182, 850, 58, 16, White);
+            Label("HOW TO EXPLORE", -425, -88, 850, 26, 16, Amber);
+            Label("THUMBSTICK left/right rotates the model · LEAN IN or walk around for detail\nA cycles views · B brings this panel back · POINT + TRIGGER presses buttons",
+                  -425, -120, 850, 58, 16, White);
             Button("RESET VISIT", -318, -270, 196, 44, () => session.ResetVisit());
-            Button("SEATED / STANDING", -70, -270, 270, 44, () => session.ToggleSeated());
+            Button("RECENTRE TABLE", -80, -270, 250, 44, () => session.Recentre());
             Button("CREDITS", 170, -270, 150, 44, () => ToggleCredits());
             status = Label("", 260, -247, 185, 55, 14, White);
             creditsOverlay = Element("Credits", transform, 0, -145, 880, 190);
@@ -93,13 +88,20 @@ namespace Jezero
             SetMode(0);
         }
 
-        public void PlaceInFront(Camera camera)
+        public static string ScaleText(float scale)
+        {
+            float metresPerCm = .01f / scale;
+            return $"Scale 1 : {1 / scale:N0} · 1 cm = {(metresPerCm < 10 ? metresPerCm.ToString("F1") : metresPerCm.ToString("N0"))} m · true vertical scale";
+        }
+        /// <summary>Stand the panel at the visitor's front-left, clear of the table, facing them.</summary>
+        public void PlaceBeside(Camera camera)
         {
             desktopVisible = true;
-            Vector3 forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
-            if (forward.sqrMagnitude < .1f) forward = Vector3.forward;
-            transform.position = camera.transform.position + forward * 2.5f;
-            transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            Vector3 forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+            forward = forward.sqrMagnitude < .01f ? Vector3.forward : forward.normalized;
+            Vector3 direction = Quaternion.Euler(0, -55, 0) * forward;
+            transform.position = camera.transform.position + direction * 1.0f + Vector3.down * .2f;
+            transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
         }
         public void SetMode(int mode)
         {
@@ -152,11 +154,11 @@ namespace Jezero
             GUI.color = previous;
             GUILayout.BeginArea(new Rect(bounds.x + 12, bounds.y + 12, bounds.width - 24, bounds.height - 24));
             desktopScroll = GUILayout.BeginScrollView(desktopScroll);
-            GUILayout.Label("JEZERO / FIELD EXPLORER", desktopHeading);
-            GUILayout.Label(site.manifest.isCalibration ? "SYNTHETIC CALIBRATION · NOT MARS" : "WESTERN JEZERO · 1:1 SCALE", desktopBody);
+            GUILayout.Label("JEZERO / TABLETOP EXPLORER", desktopHeading);
+            GUILayout.Label((site.manifest.isCalibration ? "SYNTHETIC CALIBRATION · NOT MARS\n" : "WESTERN JEZERO\n") + ScaleText(session.Table.Scale), desktopBody);
             GUILayout.Space(8);
             if (GUILayout.Button("Hide guide [M] — explore the landscape", desktopButton, GUILayout.MinHeight(42))) desktopVisible = false;
-            GUILayout.Label("Drag right mouse to look. Click terrain to teleport. Q/E turn. R resets.", desktopBody);
+            GUILayout.Label("Drag to walk around the table. Scroll zooms towards the cursor (W/S also lean in/out). Middle-drag, Shift+drag or arrow keys pan. Q/E (or A/D) rotate the model, like the thumbstick. R resets.", desktopBody);
             GUILayout.Space(8);
             GUILayout.Label("Scientific view", desktopHeading);
             int selected = GUILayout.SelectionGrid(session.CurrentMode, DesktopModes, 2, desktopButton, GUILayout.Height(88));
@@ -166,16 +168,7 @@ namespace Jezero
             if (session.CurrentMode >= 2 && site.legends != null && site.legends.Length > session.CurrentMode && site.legends[session.CurrentMode] != null)
                 GUI.DrawTexture(GUILayoutUtility.GetRect(1, 14, GUILayout.ExpandWidth(true)), site.legends[session.CurrentMode]);
             GUILayout.Space(8);
-            GUILayout.Label("Explore a viewpoint", desktopHeading);
-            for (int row = 0; row < Mathf.Min(4, site.manifest.viewpoints.Length); row += 2)
-            {
-                GUILayout.BeginHorizontal();
-                for (int i = row; i < Mathf.Min(row + 2, site.manifest.viewpoints.Length); i++)
-                    if (GUILayout.Button(site.manifest.viewpoints[i].name, desktopButton, GUILayout.MinHeight(42))) session.GoToViewpoint(i);
-                GUILayout.EndHorizontal();
-            }
             if (GUILayout.Button("Reset visit [R]", desktopButton, GUILayout.MinHeight(38))) session.ResetVisit();
-            if (GUILayout.Button("Seated / standing", desktopButton, GUILayout.MinHeight(38))) session.ToggleSeated();
             if (GUILayout.Button(showingCredits ? "Hide credits" : "Credits", desktopButton, GUILayout.MinHeight(38))) ToggleCredits();
             if (showingCredits) GUILayout.Label(site.manifest.credits, desktopBody);
             GUILayout.Label(desktopStatus, desktopBody);

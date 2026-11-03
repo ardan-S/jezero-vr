@@ -56,6 +56,13 @@ runs tests, and explicitly opens the Prototype scene in the Editor. Press **Play
 in that scene. On a new machine, use this normal preparation; omit
 `-ResumePreparation` and `-RebuildLibrary`. The first package resolution needs
 internet and a working Unity account/licence.
+
+The script imports the real export (`Assets/Jezero/Import/jezero`) when it
+exists, otherwise the synthetic calibration set, and its last line says which.
+Importing the real 11 km site (484 tiles) takes about 10 minutes the first
+time in a workspace, or after the export changes. Later launches detect the unchanged export and skip the tile
+import (a few minutes). Add `-ReimportTerrain` to force a full import. On the
+RTX loan PC, `-JobWorkerCount 8` is safe and faster than the laptop default of 2.
 The Windows preparation/test/open workflow has been verified through the user's
 saved logs. The agent cannot directly launch Windows applications in this session.
 
@@ -148,23 +155,26 @@ uses its configured OpenXR runtime when a headset is available, and falls back t
 mouse/keyboard control otherwise. A desktop build accepts the project's
 `-jezero-desktop` flag to stop XR subsystems and force mouse/keyboard control.
 
-| Control | Desktop | Controller prototype mapping |
+**Tabletop mode (2 November 2026).** The site is shown as a miniature on a
+turntable (about 1.2 m across, true vertical scale) for a tethered Quest 3. The
+whole model is mesh tiles under one scaled transform, so it rotates as a unit;
+detailed tiles load near the visitor's head, so leaning in is the zoom.
+
+| Control | Desktop | Quest 3 Touch Plus |
 | --- | --- | --- |
-| Look | Hold right mouse and drag | Tracked head movement |
-| Teleport / select a panel button | Left click | Point right controller, release trigger |
-| Scientific view | 1–4, C to cycle, or panel | Primary button (A on Touch), or panel |
-| Show/hide desktop guide; reposition VR panel | M | Secondary button (B on Touch) |
-| Snap turn | Q / E | Right thumbstick left/right |
-| Curated destination | Panel | Panel |
-| Reset visit | R or panel | Panel |
-| Seated eye-height adjustment | Panel | Panel |
+| Walk around / lean in | Drag to orbit; scroll zooms towards the cursor (W/S too) | Physically move |
+| Pan across the model | Middle-drag, Shift+drag or arrow keys | Physically move |
+| Rotate model | Q/E or A/D | Either thumbstick left/right |
+| Scientific view | 1–4, C to cycle, or guide | A, or panel |
+| Bring panel back | M shows/hides the desktop guide | B |
+| Press a panel button | Click in the guide | Point right controller, release trigger |
+| Recentre table at current eye level | Guide / F1 panel | Panel |
+| Reset visit (view, rotation, table) | R or guide | Panel |
 | Demonstrator panel | F1 | Desktop supervisor |
 | Screenshot | F12, saved in Unity persistent data | Desktop supervisor |
 
-Only supported, sufficiently flat terrain is a valid landing area. The headset's
-guardian remains responsible for physical boundaries. In-scene warnings do not
-replace it. Spectator viewing uses the normal PC window/mirror for PC VR;
-standalone casting and fully offline spectator output need device testing.
+The headset's guardian remains responsible for physical boundaries. Spectator
+viewing uses the normal PC window/mirror for PC VR.
 
 ## Early Windows/Unity startup stalls
 

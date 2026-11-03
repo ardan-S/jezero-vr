@@ -67,3 +67,16 @@ def test_unverified_metadata_blocks_export(tmp_path):
     config.write_text(json.dumps(values))
     with pytest.raises(ValueError, match="Inspect sources first"):
         prepare(root, config, root / "unsupported")
+
+
+def test_missing_colour_is_refused_unless_explicitly_substituted(tmp_path):
+    root, config = sources(tmp_path)
+    (root / "data/raw/fub_hirise_hrsc_colour.tif").unlink()
+    with pytest.raises(ValueError, match="Missing source rasters"):
+        prepare(root, config, root / "refused")
+    manifest = prepare(root, config, root / "export", allow_missing_colour=True)
+    colour = manifest["layers"][0]
+    assert colour["id"] == "colour" and "monochrome shown" in colour["title"]
+    assert manifest["provenance"]["colourSubstitutedByMonochrome"] is True
+    assert "fub_hirise_hrsc_colour" not in manifest["provenance"]["sha256"]
+    assert validate(root / "export")["tiles"] == 4

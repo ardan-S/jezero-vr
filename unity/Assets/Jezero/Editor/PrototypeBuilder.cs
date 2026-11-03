@@ -18,8 +18,9 @@ namespace Jezero.Editor
     public static class PrototypeBuilder
     {
         const string Generated = "Assets/Jezero/Generated";
-        const string ResourceRoot = Generated + "/Resources/Jezero";
+        internal const string ResourceRoot = Generated + "/Resources/Jezero";
         const string ScenePath = "Assets/Jezero/Scenes/Prototype.unity";
+        const int CoarseTextureSize = 129;
 
         [MenuItem("Jezero/Open prototype scene")]
         public static void OpenPrototype()
@@ -35,8 +36,16 @@ namespace Jezero.Editor
             Progress("Configuring project");
             ConfigureProject();
             string folder = ExportFolder();
-            Progress("Importing terrain");
-            Import(folder);
+            if (ImportIsCurrent(folder))
+            {
+                // A full real-site import takes ~40 minutes; reuse it when nothing changed.
+                Progress("Terrain already imported for this export; skipping tile import");
+            }
+            else
+            {
+                Progress("Importing terrain");
+                Import(folder);
+            }
             PrepareBootstrapScene();
         }
 
@@ -142,80 +151,56 @@ namespace Jezero.Editor
             }
             site.legends = new Texture2D[modes.Length];
             site.tiles = new TileAsset[manifest.tiles.Length];
+            Directory.CreateDirectory(ResourceRoot + "/Coarse");
+
+            // Phase 1: copy every tile texture, then import them all in one parallel
+            // batch. TileTexturePostprocessor applies the final settings on first
+            // import, so each PNG is compressed exactly once.
             for (int i = 0; i < manifest.tiles.Length; i++)
             {
                 var tile = manifest.tiles[i];
-                Progress($"Importing tile {i + 1}/{manifest.tiles.Length}: {tile.id}");
-                string source = Path.Combine(folder, tile.id);
+                if (i % 22 == 0) Progress($"Copying tile textures {i + 1}/{manifest.tiles.Length}");
                 string target = ResourceRoot + "/Tiles/" + tile.id;
                 Directory.CreateDirectory(target);
-                AssetDatabase.Refresh();
-                var materials = new Material[modes.Length];
-                var coarseMaterials = new Material[modes.Length];
-                int textureWidth = 0;
-                for (int m = 0; m < modes.Length; m++)
+                foreach (string mode in modes)
+                    File.Copy(Path.Combine(folder, tile.id, mode + ".png"), target + "/" + mode + ".png", true);
+            }
+            Progress($"Importing {manifest.tiles.Length * modes.Length} tile textures in parallel");
+            var importMode = EditorSettings.refreshImportMode;
+            int workers = EditorUserSettings.desiredImportWorkerCount;
+            try
+            {
+                EditorSettings.refreshImportMode = AssetDatabase.RefreshImportMode.OutOfProcessPerQueue;
+                EditorUserSettings.desiredImportWorkerCount = Mathf.Clamp(SystemInfo.processorCount / 2, 1, 12);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+            finally
+            {
+                EditorSettings.refreshImportMode = importMode;
+                EditorUserSettings.desiredImportWorkerCount = workers;
+            }
+
+            // Phase 2: meshes, materials and prefabs, batched one tile row at a time.
+            const int Batch = 22;
+            for (int first = 0; first < manifest.tiles.Length; first += Batch)
+            {
+                int end = Mathf.Min(first + Batch, manifest.tiles.Length);
+                Progress($"Importing tile {end}/{manifest.tiles.Length}: {manifest.tiles[end - 1].id}");
+                AssetDatabase.StartAssetEditing();
+                try
                 {
-                    string texturePath = target + "/" + modes[m] + ".png";
-                    File.Copy(Path.Combine(source, modes[m] + ".png"), texturePath, true);
-                    AssetDatabase.ImportAsset(texturePath, ImportAssetOptions.ForceSynchronousImport);
-                    var importer = (TextureImporter)AssetImporter.GetAtPath(texturePath);
-                    importer.textureType = TextureImporterType.Default;
-                    importer.sRGBTexture = true; // PNGs contain display colours, not numeric scientific values.
-                    importer.mipmapEnabled = true;
-                    importer.wrapMode = TextureWrapMode.Clamp;
-                    importer.isReadable = true;
-                    importer.textureCompression = TextureImporterCompression.Uncompressed;
-                    importer.maxTextureSize = 4096;
-                    importer.SaveAndReimport();
-                    var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
-                    textureWidth = texture.width;
-                    var coarseTexture = Downsample(texture, 33);
-                    AssetDatabase.CreateAsset(coarseTexture, target + "/" + modes[m] + "_coarse.asset");
-                    materials[m] = Material(texture, m, target + "/" + modes[m] + ".mat");
-                    coarseMaterials[m] = Material(coarseTexture, m, target + "/" + modes[m] + "_coarse.mat");
-                    importer.isReadable = false;
-                    // Preserve palette values; optical compression is a later device benchmark.
-                    importer.SaveAndReimport();
+                    for (int i = first; i < end; i++) BuildTile(folder, manifest.tiles[i], modes);
                 }
-                var detail = new GameObject(tile.id);
-                var component = detail.AddComponent<TerrainTile>();
-                component.modes = materials;
-                var lods = new LOD[tile.lodSteps.Length];
-                component.surfaces = new Renderer[lods.Length];
-                for (int level = 0; level < lods.Length; level++)
+                finally
                 {
-                    int step = tile.lodSteps[level];
-                    Mesh mesh = ImportMesh(Path.Combine(source, $"lod_{step}.jmesh"), target + $"/lod_{step}.asset");
-                    var go = MeshObject($"LOD {step} m", detail.transform, mesh, materials[0]);
-                    component.surfaces[level] = go.GetComponent<Renderer>();
-                    lods[level] = new LOD(level == lods.Length - 1 ? .00001f : .6f / Mathf.Pow(2.4f, level), new[] { component.surfaces[level] });
+                    AssetDatabase.StopAssetEditing();
                 }
-                var group = detail.AddComponent<LODGroup>();
-                group.SetLODs(lods);
-                group.RecalculateBounds();
-                group.fadeMode = LODFadeMode.None;
-                var collider = new GameObject("Measured surface collider");
-                collider.layer = 6;
-                collider.transform.SetParent(detail.transform, false);
-                collider.AddComponent<MeshCollider>().sharedMesh = ImportMesh(Path.Combine(source, "collision.jmesh"), target + "/collision.asset");
-                string prefabPath = target + "/detail.prefab";
-                PrefabUtility.SaveAsPrefabAsset(detail, prefabPath);
-                UnityEngine.Object.DestroyImmediate(detail);
-                string coarsePath = ResourceRoot + "/Coarse/" + tile.id + ".prefab";
-                Directory.CreateDirectory(Path.GetDirectoryName(coarsePath));
-                AssetDatabase.Refresh();
-                var coarseMesh = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<Mesh>(target + $"/lod_{tile.lodSteps.Last()}.asset"));
-                var uv = coarseMesh.uv;
-                for (int vertex = 0; vertex < uv.Length; vertex++)
-                    uv[vertex] = ((uv[vertex] * textureWidth - Vector2.one * .5f) / (textureWidth - 1) * 32 + Vector2.one * .5f) / 33;
-                coarseMesh.uv = uv;
-                AssetDatabase.CreateAsset(coarseMesh, target + "/context.asset");
-                var coarse = MeshObject(tile.id + " context", null, coarseMesh, coarseMaterials[0]);
-                var coarseComponent = coarse.AddComponent<TerrainTile>();
-                coarseComponent.modes = coarseMaterials;
-                coarseComponent.surfaces = new[] { coarse.GetComponent<Renderer>() };
-                var prefab = PrefabUtility.SaveAsPrefabAsset(coarse, coarsePath);
-                UnityEngine.Object.DestroyImmediate(coarse);
+            }
+            for (int i = 0; i < manifest.tiles.Length; i++)
+            {
+                var tile = manifest.tiles[i];
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot + "/Coarse/" + tile.id + ".prefab");
+                if (prefab == null) throw new IOException("Coarse tile prefab was not imported: " + tile.id);
                 site.tiles[i] = new TileAsset { id = tile.id, position = new Vector3(tile.x, 0, tile.z),
                     coarse = prefab, detailedResource = "Jezero/Tiles/" + tile.id + "/detail" };
             }
@@ -233,7 +218,30 @@ namespace Jezero.Editor
             AssetDatabase.CreateAsset(site, ResourceRoot + "/Site.asset");
             AssetDatabase.SaveAssets();
             _ = new SurfaceGrid(site);
+            // Written last, outside Assets, so only a complete import is ever reused.
+            File.WriteAllText(StampPath, ImportStamp(folder));
             Debug.Log($"Imported {manifest.tiles.Length} tiles; calibration={manifest.isCalibration}");
+        }
+
+        // Bump when import settings change (mesh layout, texture size/compression,
+        // prefab structure) so existing workspaces re-import automatically.
+        const int ImporterVersion = 3;
+        static string StampPath => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "JezeroTerrainImport.stamp"));
+        static string ImportStamp(string folder)
+        {
+            using var digest = System.Security.Cryptography.SHA256.Create();
+            byte[] hash = digest.ComputeHash(File.ReadAllBytes(Path.Combine(folder, "checksums.json")));
+            return $"importer {ImporterVersion}\nexport {Path.GetFullPath(folder)}\nchecksums {BitConverter.ToString(hash).Replace("-", "")}";
+        }
+
+        /// <summary>True when the generated terrain already matches this export and importer version.</summary>
+        static bool ImportIsCurrent(string folder)
+        {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-forceTerrainImport") >= 0) return false;
+            if (!File.Exists(StampPath) || File.ReadAllText(StampPath) != ImportStamp(folder)) return false;
+            var site = AssetDatabase.LoadAssetAtPath<SiteAsset>(ResourceRoot + "/Site.asset");
+            return site != null && site.tiles != null && site.tiles.Length == site.manifest.tiles.Length &&
+                   site.tiles.All(tile => tile.coarse != null);
         }
 
         static void ValidateChecksums(string folder)
@@ -254,6 +262,71 @@ namespace Jezero.Editor
                 if (actual != match.Groups[2].Value) throw new InvalidDataException("Corrupt export: " + path);
             }
         }
+        // Runs inside AssetDatabase.StartAssetEditing: create assets only, and do not
+        // load anything created in the same batch by path.
+        static void BuildTile(string folder, TileInfo tile, string[] modes)
+        {
+            string source = Path.Combine(folder, tile.id);
+            string target = ResourceRoot + "/Tiles/" + tile.id;
+            var materials = new Material[modes.Length];
+            var coarseMaterials = new Material[modes.Length];
+            int textureWidth = 0;
+            for (int m = 0; m < modes.Length; m++)
+            {
+                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(target + "/" + modes[m] + ".png");
+                if (texture == null) throw new IOException($"Tile texture was not imported: {target}/{modes[m]}.png");
+                // Downsample from the exported PNG itself: no readable copy of the
+                // compressed texture, and UVs stay in the exported texel space.
+                var png = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!png.LoadImage(File.ReadAllBytes(Path.Combine(source, modes[m] + ".png"))))
+                    throw new InvalidDataException($"Unreadable tile texture: {source}/{modes[m]}.png");
+                textureWidth = png.width;
+                // The coarse context is the tabletop overview, so keep useful resolution.
+                var coarseTexture = Downsample(png, Mathf.Min(png.width, CoarseTextureSize));
+                UnityEngine.Object.DestroyImmediate(png);
+                AssetDatabase.CreateAsset(coarseTexture, target + "/" + modes[m] + "_coarse.asset");
+                materials[m] = Material(texture, m, target + "/" + modes[m] + ".mat");
+                coarseMaterials[m] = Material(coarseTexture, m, target + "/" + modes[m] + "_coarse.mat");
+            }
+            var detail = new GameObject(tile.id);
+            var component = detail.AddComponent<TerrainTile>();
+            component.modes = materials;
+            var lods = new LOD[tile.lodSteps.Length];
+            component.surfaces = new Renderer[lods.Length];
+            Mesh coarsest = null;
+            for (int level = 0; level < lods.Length; level++)
+            {
+                int step = tile.lodSteps[level];
+                coarsest = ImportMesh(Path.Combine(source, $"lod_{step}.jmesh"), target + $"/lod_{step}.asset");
+                var go = MeshObject($"LOD {step} m", detail.transform, coarsest, materials[0]);
+                component.surfaces[level] = go.GetComponent<Renderer>();
+                lods[level] = new LOD(level == lods.Length - 1 ? .00001f : .6f / Mathf.Pow(2.4f, level), new[] { component.surfaces[level] });
+            }
+            var group = detail.AddComponent<LODGroup>();
+            group.SetLODs(lods);
+            group.RecalculateBounds();
+            group.fadeMode = LODFadeMode.None;
+            // No collision mesh: the tabletop has no walking or terrain raycasts, and
+            // SurfaceGrid answers height queries from the exported grid.
+            PrefabUtility.SaveAsPrefabAsset(detail, target + "/detail.prefab");
+            UnityEngine.Object.DestroyImmediate(detail);
+            var coarseMesh = UnityEngine.Object.Instantiate(coarsest);
+            coarseMesh.name = "context";
+            var uv = coarseMesh.uv;
+            int coarseWidth = Mathf.Min(textureWidth, CoarseTextureSize);
+            // Re-target texel-centre UVs from the full texture to the coarse one.
+            for (int vertex = 0; vertex < uv.Length; vertex++)
+                uv[vertex] = ((uv[vertex] * textureWidth - Vector2.one * .5f) / (textureWidth - 1) * (coarseWidth - 1) + Vector2.one * .5f) / coarseWidth;
+            coarseMesh.uv = uv;
+            AssetDatabase.CreateAsset(coarseMesh, target + "/context.asset");
+            var coarse = MeshObject(tile.id + " context", null, coarseMesh, coarseMaterials[0]);
+            var coarseComponent = coarse.AddComponent<TerrainTile>();
+            coarseComponent.modes = coarseMaterials;
+            coarseComponent.surfaces = new[] { coarse.GetComponent<Renderer>() };
+            PrefabUtility.SaveAsPrefabAsset(coarse, ResourceRoot + "/Coarse/" + tile.id + ".prefab");
+            UnityEngine.Object.DestroyImmediate(coarse);
+        }
+
         static TextAsset CopyBytes(string folder, string name)
         {
             string path = ResourceRoot + "/" + name;
@@ -292,9 +365,11 @@ namespace Jezero.Editor
         static Texture2D Downsample(Texture2D texture, int size)
         {
             var small = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            // Sample at node positions: coarse texel i and source texel centres share the tile edges.
+            float Source(int i, int width) => ((float)i / (size - 1) * (width - 1) + .5f) / width;
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
-                    small.SetPixel(x, y, texture.GetPixelBilinear((float)x / (size - 1), (float)y / (size - 1)));
+                    small.SetPixel(x, y, texture.GetPixelBilinear(Source(x, texture.width), Source(y, texture.height)));
             small.wrapMode = TextureWrapMode.Clamp;
             small.Apply(true, true);
             return small;
@@ -367,6 +442,9 @@ namespace Jezero.Editor
                 {
                     var touch = openXR.GetFeature<OculusTouchControllerProfile>();
                     if (touch != null) touch.enabled = true;
+                    // Quest 3 ships Touch Plus controllers; the Touch profile remains a fallback.
+                    var touchPlus = openXR.GetFeature<MetaQuestTouchPlusControllerProfile>();
+                    if (touchPlus != null) touchPlus.enabled = true;
                     var simple = openXR.GetFeature<KHRSimpleControllerProfile>();
                     if (simple != null) simple.enabled = true;
                     EditorUtility.SetDirty(openXR);
@@ -391,6 +469,25 @@ namespace Jezero.Editor
                 target = target, locationPathName = location, options = BuildOptions.Development });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Prototype build failed: " + report.summary.result);
+        }
+    }
+
+    /// <summary>Final tile texture settings, applied on first import so each PNG is compressed once.</summary>
+    public sealed class TileTexturePostprocessor : AssetPostprocessor
+    {
+        public override uint GetVersion() => 1;
+        void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(PrototypeBuilder.ResourceRoot + "/Tiles/", StringComparison.Ordinal)) return;
+            var importer = (TextureImporter)assetImporter;
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = true; // PNGs contain display colours, not numeric scientific values.
+            importer.mipmapEnabled = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.isReadable = false;
+            // Tethered PC target: BC7 is near-lossless for imagery and palettes and 4x smaller.
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.maxTextureSize = 4096;
         }
     }
 }
