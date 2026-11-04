@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [string]$EditorPath,
-    [string]$WindowsWorkspace = (Join-Path $env:LOCALAPPDATA 'JezeroVR/Prototype'),
+    # Defaults to JezeroVR/Prototype, or JezeroVR/Quest with -BuildAndroid so the
+    # PC workspace's BC7 import is never switched to Android.
+    [string]$WindowsWorkspace,
     [ValidateSet('d3d11', 'd3d12', 'default')]
     [string]$GraphicsApi = 'd3d11',
     [ValidateRange(1, 64)]
@@ -15,9 +17,19 @@ param(
     [switch]$BuildAndroid,
     [switch]$PrepareOnly,
     # Re-import every terrain tile even when the export is unchanged.
-    [switch]$ReimportTerrain
+    [switch]$ReimportTerrain,
+    # Full detail only for the central N x N tiles (0 = all); the overview always covers the site.
+    [ValidateRange(0, 64)]
+    [int]$DetailTiles = 0
 )
 $ErrorActionPreference = 'Stop'
+if (-not $WindowsWorkspace) {
+    $WindowsWorkspace = Join-Path $env:LOCALAPPDATA $(if ($BuildAndroid) { 'JezeroVR/Quest' } else { 'JezeroVR/Prototype' })
+}
+if ($BuildAndroid -and $BuildWindows) { throw 'Build Windows and Android from separate workspaces: run the launcher once for each.' }
+# An Android workspace imports, tests and builds with Android active, so tile
+# textures are compressed once, directly to ASTC.
+$targetArguments = if ($BuildAndroid) { @('-buildTarget', 'Android') } else { @() }
 if ($RebuildLibrary -and $ResumePreparation) { throw '-ResumePreparation needs the existing imported assets; omit -RebuildLibrary.' }
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $EditorPath) {
@@ -236,8 +248,9 @@ function Invoke-Editor([string[]]$ExtraArguments, [string]$LogName, [switch]$Lea
 $exportName = if ($hasReal) { 'jezero' } else { 'calibration' }
 $exportPath = Join-Path $project "Assets/Jezero/Import/$exportName"
 $prepareMethod = if ($ResumePreparation) { 'Jezero.Editor.PrototypeBuilder.ResumePreparation' } else { 'Jezero.Editor.PrototypeBuilder.CreatePrototype' }
-$prepareArguments = @('-batchmode', '-quit', '-executeMethod', $prepareMethod, '-terrainExport', ('"{0}"' -f $exportPath))
+$prepareArguments = @('-batchmode', '-quit') + $targetArguments + @('-executeMethod', $prepareMethod, '-terrainExport', ('"{0}"' -f $exportPath))
 if ($ReimportTerrain) { $prepareArguments += '-forceTerrainImport' }
+if ($DetailTiles -gt 0) { $prepareArguments += @('-detailTiles', "$DetailTiles") }
 Invoke-Editor $prepareArguments 'prepare.log'
 if ($RunTests) {
     $testResults = Join-Path $logs 'editmode-results.xml'
@@ -248,7 +261,7 @@ if ($RunTests) {
     }
     # Exercise the startup smoke test in desktop mode even if a headset is
     # connected. This does not change the interactive Editor's XR configuration.
-    Invoke-Editor @('-batchmode', '-jezero-desktop', '-runTests', '-testPlatform', 'EditMode', '-testResults', ('"{0}"' -f $testResults)) 'tests.log'
+    Invoke-Editor (@('-batchmode') + $targetArguments + @('-jezero-desktop', '-runTests', '-testPlatform', 'EditMode', '-testResults', ('"{0}"' -f $testResults))) 'tests.log'
     if (-not (Test-Path -LiteralPath $testResults)) { throw 'Unity did not produce test results' }
     [xml]$results = Get-Content -Raw -LiteralPath $testResults
     if ($results.'test-run'.result -ne 'Passed') { throw "Unity tests did not pass: $testResults" }
@@ -261,6 +274,8 @@ if ($BuildAndroid) {
         throw 'This Editor installation has no Android Build Support module'
     }
     Invoke-Editor @('-batchmode', '-quit', '-buildTarget', 'Android', '-executeMethod', 'Jezero.Editor.PrototypeBuilder.BuildAndroid') 'build-android.log'
+    $apk = Join-Path $WindowsWorkspace 'builds/Android/JezeroVR.apk'
+    Write-Host ('Quest app: {0} ({1:N2} GB). Install from a laptop with: adb install -r JezeroVR.apk' -f $apk, ((Get-Item -LiteralPath $apk).Length / 1GB))
 }
 Write-Host "Windows workspace: $WindowsWorkspace"
 Write-Host "Logs and test results: $logs"

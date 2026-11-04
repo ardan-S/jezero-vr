@@ -143,11 +143,25 @@ Use `-GraphicsApi default` to allow Unity's original API choice, or
 These flags are documented in [Unity's command-line reference](https://docs.unity.com/en-us/engine/6000.3/manual/unity-editor/command-line-arguments/editor).
 
 To prepare without opening, add `-PrepareOnly`. To build Windows, add
-`-BuildWindows`; for an experimental Android build use `-BuildAndroid`.
-Builds land under `%LOCALAPPDATA%\JezeroVR\Prototype\builds`. Android deployment,
-runtime features, and refresh targets still need the actual headset inventory.
-Pass `-EditorPath` or `-WindowsWorkspace` to override installation/workspace paths.
-No automatic installation onto a headset is performed.
+`-BuildWindows` (output under `%LOCALAPPDATA%\JezeroVR\Prototype\builds`).
+
+### Standalone Quest 3 build
+
+`-BuildAndroid` uses its own workspace, `%LOCALAPPDATA%\JezeroVR\Quest`, imports
+with Android active (ASTC textures, Vulkan, OpenXR Meta Quest feature) and makes
+a release APK at `%LOCALAPPDATA%\JezeroVR\Quest\builds\Android\JezeroVR.apk`.
+`-DetailTiles N` keeps full detail for the central N x N tiles only; the coarse
+overview still covers the whole site. The frame-rate test build is:
+
+```powershell
+.\scripts\Open-Prototype.ps1 -PrepareOnly -RunTests -BuildAndroid -DetailTiles 14 -JobWorkerCount 8
+```
+
+Install from any Windows machine the headset is plugged into (Developer Mode
+on): `adb install -r JezeroVR.apk`. Mirror with
+[scrcpy](https://github.com/Genymobile/scrcpy). No automatic installation onto a
+headset is performed. Pass `-EditorPath` or `-WindowsWorkspace` to override
+installation/workspace paths.
 
 Alternatively open `unity/` in Hub, wait for package resolution, choose
 **Jezero > Create prototype (import and configure)**, and press Play. The project

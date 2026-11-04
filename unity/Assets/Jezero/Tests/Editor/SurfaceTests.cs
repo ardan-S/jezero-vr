@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -66,20 +67,28 @@ namespace Jezero.Tests
                 Assert.IsTrue(grid.TrySample(viewpoint.x, viewpoint.z, true, out var height), viewpoint.name);
                 Assert.AreEqual(viewpoint.y, height, .001f);
             }
+            Assert.IsTrue(site.tiles.Any(tile => !string.IsNullOrEmpty(tile.detailedResource)), "No detailed tiles");
             foreach (var tile in site.tiles)
             {
+                Assert.IsNotNull(tile.coarse, tile.id);
+                Assert.IsNull(tile.coarse.GetComponent<Collider>());
+                // A headset import may keep only the overview for outer tiles.
+                if (string.IsNullOrEmpty(tile.detailedResource)) continue;
                 var detail = Resources.Load<GameObject>(tile.detailedResource);
                 Assert.IsNotNull(detail);
                 Assert.IsNull(detail.GetComponentInChildren<Collider>(), "The tabletop needs no terrain colliders");
                 Assert.AreEqual(site.manifest.layers.Length, detail.GetComponent<TerrainTile>().modes.Length);
-                Assert.IsNull(tile.coarse.GetComponent<Collider>());
             }
             // Import settings come from TileTexturePostprocessor on first import.
-            var first = Resources.Load<GameObject>(site.tiles[0].detailedResource).GetComponent<TerrainTile>();
+            var firstDetailed = site.tiles.First(tile => !string.IsNullOrEmpty(tile.detailedResource));
+            var first = Resources.Load<GameObject>(firstDetailed.detailedResource).GetComponent<TerrainTile>();
+            // BC7 on the PC; ASTC 4x4 (same 8 bits per pixel) in an Android workspace.
+            var expected = UnityEditor.EditorUserBuildSettings.activeBuildTarget == UnityEditor.BuildTarget.Android
+                ? TextureFormat.ASTC_4x4 : TextureFormat.BC7;
             foreach (var material in first.modes)
             {
                 var texture = (Texture2D)material.GetTexture("_BaseMap");
-                Assert.AreEqual(TextureFormat.BC7, texture.format, texture.name);
+                Assert.AreEqual(expected, texture.format, texture.name);
                 Assert.Greater(texture.mipmapCount, 1, texture.name);
                 Assert.IsFalse(texture.isReadable, texture.name);
             }

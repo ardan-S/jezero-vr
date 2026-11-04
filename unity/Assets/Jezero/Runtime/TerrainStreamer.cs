@@ -57,6 +57,8 @@ namespace Jezero
             float release = detailRadius * 1.25f;
             foreach (var tile in site.tiles)
             {
+                // Lighter (headset) imports keep only the overview for outer tiles.
+                if (string.IsNullOrEmpty(tile.detailedResource)) continue;
                 float distance = Distance(tile);
                 if (distance < detailRadius && !detailed.ContainsKey(tile.id) && !pending.Contains(tile.id))
                     StartCoroutine(Load(tile));

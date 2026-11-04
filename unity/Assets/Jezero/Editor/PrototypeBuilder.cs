@@ -153,13 +153,20 @@ namespace Jezero.Editor
             site.tiles = new TileAsset[manifest.tiles.Length];
             Directory.CreateDirectory(ResourceRoot + "/Coarse");
 
-            // Phase 1: copy every tile texture, then import them all in one parallel
-            // batch. TileTexturePostprocessor applies the final settings on first
-            // import, so each PNG is compressed exactly once.
+            // A headset profile can keep full detail for the central tiles only; the
+            // coarse overview always covers the whole site.
+            int window = DetailWindow();
+            bool[] detailed = manifest.tiles.Select(tile => HasDetail(manifest, tile, window)).ToArray();
+            Progress($"Detailed tiles: {detailed.Count(value => value)}/{manifest.tiles.Length}");
+
+            // Phase 1: copy every detailed tile texture, then import them all in one
+            // parallel batch. TileTexturePostprocessor applies the final settings on
+            // first import, so each PNG is compressed exactly once.
             for (int i = 0; i < manifest.tiles.Length; i++)
             {
                 var tile = manifest.tiles[i];
                 if (i % 22 == 0) Progress($"Copying tile textures {i + 1}/{manifest.tiles.Length}");
+                if (!detailed[i]) continue;
                 string target = ResourceRoot + "/Tiles/" + tile.id;
                 Directory.CreateDirectory(target);
                 foreach (string mode in modes)
@@ -189,7 +196,7 @@ namespace Jezero.Editor
                 AssetDatabase.StartAssetEditing();
                 try
                 {
-                    for (int i = first; i < end; i++) BuildTile(folder, manifest.tiles[i], modes);
+                    for (int i = first; i < end; i++) BuildTile(folder, manifest.tiles[i], modes, detailed[i]);
                 }
                 finally
                 {
@@ -202,7 +209,7 @@ namespace Jezero.Editor
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot + "/Coarse/" + tile.id + ".prefab");
                 if (prefab == null) throw new IOException("Coarse tile prefab was not imported: " + tile.id);
                 site.tiles[i] = new TileAsset { id = tile.id, position = new Vector3(tile.x, 0, tile.z),
-                    coarse = prefab, detailedResource = "Jezero/Tiles/" + tile.id + "/detail" };
+                    coarse = prefab, detailedResource = detailed[i] ? "Jezero/Tiles/" + tile.id + "/detail" : "" };
             }
             // Exported exact palette ramps, shared by tiles and the visitor legend.
             for (int index = 2; index < modes.Length; index++)
@@ -225,13 +232,33 @@ namespace Jezero.Editor
 
         // Bump when import settings change (mesh layout, texture size/compression,
         // prefab structure) so existing workspaces re-import automatically.
-        const int ImporterVersion = 3;
+        const int ImporterVersion = 4;
         static string StampPath => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "JezeroTerrainImport.stamp"));
         static string ImportStamp(string folder)
         {
             using var digest = System.Security.Cryptography.SHA256.Create();
             byte[] hash = digest.ComputeHash(File.ReadAllBytes(Path.Combine(folder, "checksums.json")));
-            return $"importer {ImporterVersion}\nexport {Path.GetFullPath(folder)}\nchecksums {BitConverter.ToString(hash).Replace("-", "")}";
+            return $"importer {ImporterVersion}\nexport {Path.GetFullPath(folder)}\nchecksums {BitConverter.ToString(hash).Replace("-", "")}\ndetail {DetailWindow()}";
+        }
+
+        /// <summary>Width, in tiles, of the central square given full detail (-detailTiles N); 0 means every tile.</summary>
+        static int DetailWindow()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int argument = Array.IndexOf(args, "-detailTiles");
+            if (argument < 0) return 0;
+            if (argument + 1 >= args.Length || !int.TryParse(args[argument + 1], out int window) || window < 0)
+                throw new ArgumentException("-detailTiles needs a non-negative tile count");
+            return window;
+        }
+        static bool HasDetail(SiteManifest manifest, TileInfo tile, int window)
+        {
+            if (window <= 0) return true;
+            int tiles = Mathf.RoundToInt(manifest.width / manifest.tileSize);
+            int column = Mathf.RoundToInt((tile.x - manifest.originX) / manifest.tileSize);
+            int row = Mathf.RoundToInt((tile.z - manifest.originZ) / manifest.tileSize);
+            int first = (tiles - Mathf.Min(window, tiles)) / 2;
+            return column >= first && column < first + window && row >= first && row < first + window;
         }
 
         /// <summary>True when the generated terrain already matches this export and importer version.</summary>
@@ -264,17 +291,22 @@ namespace Jezero.Editor
         }
         // Runs inside AssetDatabase.StartAssetEditing: create assets only, and do not
         // load anything created in the same batch by path.
-        static void BuildTile(string folder, TileInfo tile, string[] modes)
+        static void BuildTile(string folder, TileInfo tile, string[] modes, bool withDetail)
         {
             string source = Path.Combine(folder, tile.id);
             string target = ResourceRoot + "/Tiles/" + tile.id;
+            Directory.CreateDirectory(target);
             var materials = new Material[modes.Length];
             var coarseMaterials = new Material[modes.Length];
             int textureWidth = 0;
             for (int m = 0; m < modes.Length; m++)
             {
-                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(target + "/" + modes[m] + ".png");
-                if (texture == null) throw new IOException($"Tile texture was not imported: {target}/{modes[m]}.png");
+                if (withDetail)
+                {
+                    var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(target + "/" + modes[m] + ".png");
+                    if (texture == null) throw new IOException($"Tile texture was not imported: {target}/{modes[m]}.png");
+                    materials[m] = Material(texture, m, target + "/" + modes[m] + ".mat");
+                }
                 // Downsample from the exported PNG itself: no readable copy of the
                 // compressed texture, and UVs stay in the exported texel space.
                 var png = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -285,9 +317,31 @@ namespace Jezero.Editor
                 var coarseTexture = Downsample(png, Mathf.Min(png.width, CoarseTextureSize));
                 UnityEngine.Object.DestroyImmediate(png);
                 AssetDatabase.CreateAsset(coarseTexture, target + "/" + modes[m] + "_coarse.asset");
-                materials[m] = Material(texture, m, target + "/" + modes[m] + ".mat");
                 coarseMaterials[m] = Material(coarseTexture, m, target + "/" + modes[m] + "_coarse.mat");
             }
+            Mesh coarsest = withDetail ? BuildDetail(source, target, tile, materials)
+                // Coarse-only tile: the context mesh is the only geometry needed.
+                : MeshCodec.Read(File.ReadAllBytes(Path.Combine(source, $"lod_{tile.lodSteps[^1]}.jmesh")));
+            var coarseMesh = UnityEngine.Object.Instantiate(coarsest);
+            if (!withDetail) UnityEngine.Object.DestroyImmediate(coarsest);
+            coarseMesh.name = "context";
+            var uv = coarseMesh.uv;
+            int coarseWidth = Mathf.Min(textureWidth, CoarseTextureSize);
+            // Re-target texel-centre UVs from the full texture to the coarse one.
+            for (int vertex = 0; vertex < uv.Length; vertex++)
+                uv[vertex] = ((uv[vertex] * textureWidth - Vector2.one * .5f) / (textureWidth - 1) * (coarseWidth - 1) + Vector2.one * .5f) / coarseWidth;
+            coarseMesh.uv = uv;
+            AssetDatabase.CreateAsset(coarseMesh, target + "/context.asset");
+            var coarse = MeshObject(tile.id + " context", null, coarseMesh, coarseMaterials[0]);
+            var coarseComponent = coarse.AddComponent<TerrainTile>();
+            coarseComponent.modes = coarseMaterials;
+            coarseComponent.surfaces = new[] { coarse.GetComponent<Renderer>() };
+            PrefabUtility.SaveAsPrefabAsset(coarse, ResourceRoot + "/Coarse/" + tile.id + ".prefab");
+            UnityEngine.Object.DestroyImmediate(coarse);
+        }
+        /// <summary>Creates the LOD meshes and detail prefab; returns the coarsest LOD mesh.</summary>
+        static Mesh BuildDetail(string source, string target, TileInfo tile, Material[] materials)
+        {
             var detail = new GameObject(tile.id);
             var component = detail.AddComponent<TerrainTile>();
             component.modes = materials;
@@ -310,21 +364,7 @@ namespace Jezero.Editor
             // SurfaceGrid answers height queries from the exported grid.
             PrefabUtility.SaveAsPrefabAsset(detail, target + "/detail.prefab");
             UnityEngine.Object.DestroyImmediate(detail);
-            var coarseMesh = UnityEngine.Object.Instantiate(coarsest);
-            coarseMesh.name = "context";
-            var uv = coarseMesh.uv;
-            int coarseWidth = Mathf.Min(textureWidth, CoarseTextureSize);
-            // Re-target texel-centre UVs from the full texture to the coarse one.
-            for (int vertex = 0; vertex < uv.Length; vertex++)
-                uv[vertex] = ((uv[vertex] * textureWidth - Vector2.one * .5f) / (textureWidth - 1) * (coarseWidth - 1) + Vector2.one * .5f) / coarseWidth;
-            coarseMesh.uv = uv;
-            AssetDatabase.CreateAsset(coarseMesh, target + "/context.asset");
-            var coarse = MeshObject(tile.id + " context", null, coarseMesh, coarseMaterials[0]);
-            var coarseComponent = coarse.AddComponent<TerrainTile>();
-            coarseComponent.modes = coarseMaterials;
-            coarseComponent.surfaces = new[] { coarse.GetComponent<Renderer>() };
-            PrefabUtility.SaveAsPrefabAsset(coarse, ResourceRoot + "/Coarse/" + tile.id + ".prefab");
-            UnityEngine.Object.DestroyImmediate(coarse);
+            return coarsest;
         }
 
         static TextAsset CopyBytes(string folder, string name)
@@ -386,6 +426,10 @@ namespace Jezero.Editor
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "org.jezerovr.prototype");
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
+            // Quest: Vulkan only, ASTC textures (the Android equivalent of the PC's BC7).
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
+            EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
             var playerSettings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             playerSettings.FindProperty("activeInputHandler").intValue = 1;
             playerSettings.ApplyModifiedPropertiesWithoutUndo();
@@ -437,6 +481,9 @@ namespace Jezero.Editor
                 general.InitManagerOnStart = true;
                 if (!XRPackageMetadataStore.AssignLoader(general.Manager, "UnityEngine.XR.OpenXR.OpenXRLoader", target))
                     throw new InvalidOperationException("Could not configure the OpenXR loader");
+                // A fresh workspace has no feature instances for a platform until
+                // they are refreshed (the Editor UI normally does this).
+                UnityEditor.XR.OpenXR.Features.FeatureHelpers.RefreshFeatures(target);
                 var openXR = OpenXRSettings.GetSettingsForBuildTargetGroup(target);
                 if (openXR != null)
                 {
@@ -447,6 +494,15 @@ namespace Jezero.Editor
                     if (touchPlus != null) touchPlus.enabled = true;
                     var simple = openXR.GetFeature<KHRSimpleControllerProfile>();
                     if (simple != null) simple.enabled = true;
+                    if (target == BuildTargetGroup.Android)
+                    {
+                        // Standalone Quest: the Meta feature writes the VR launcher manifest
+                        // entries; single-pass instanced draws both eyes in one pass.
+                        var quest = openXR.GetFeature<UnityEngine.XR.OpenXR.Features.MetaQuestSupport.MetaQuestFeature>();
+                        if (quest == null) throw new InvalidOperationException("The OpenXR Meta Quest feature is missing");
+                        quest.enabled = true;
+                        openXR.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
+                    }
                     EditorUtility.SetDirty(openXR);
                 }
                 EditorUtility.SetDirty(general);
@@ -460,13 +516,14 @@ namespace Jezero.Editor
         }
         public static void BuildAndroid()
         {
-            Build(BuildTarget.Android, "../builds/Android/JezeroVR.apk");
+            // Release build: the headset build is also the frame-rate benchmark.
+            Build(BuildTarget.Android, "../builds/Android/JezeroVR.apk", BuildOptions.None);
         }
-        static void Build(BuildTarget target, string location)
+        static void Build(BuildTarget target, string location, BuildOptions options = BuildOptions.Development)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(location));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath },
-                target = target, locationPathName = location, options = BuildOptions.Development });
+                target = target, locationPathName = location, options = options });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Prototype build failed: " + report.summary.result);
         }
