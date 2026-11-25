@@ -45,7 +45,7 @@ namespace Jezero.Tests
             var table = session.Table;
             var manifest = session.site.manifest;
             Assert.That(manifest.width * table.Scale, Is.EqualTo(table.modelWidth).Within(1e-4f), "The whole site must fit the model width.");
-            Assert.That(table.SiteRoot.lossyScale.x, Is.EqualTo(table.SiteRoot.lossyScale.y).Within(1e-7f), "Vertical scale must equal horizontal scale.");
+            Assert.That(table.SiteRoot.lossyScale.y, Is.EqualTo(table.SiteRoot.lossyScale.x * TabletopModel.VerticalExaggeration).Within(1e-7f), "Heights must use the stated exaggeration.");
             Assert.That(table.SiteRoot.lossyScale.z, Is.EqualTo(table.SiteRoot.lossyScale.x).Within(1e-7f));
             Vector3 lowest = table.SiteToWorld(new Vector3(0, manifest.elevationMin - manifest.referenceElevation, 0));
             Assert.That(lowest.y, Is.EqualTo(table.TopCentre.y).Within(1e-4f), "The lowest sample must rest on the table top.");
@@ -82,8 +82,20 @@ namespace Jezero.Tests
             Assert.That(Vector2.Distance(new Vector2(after.x, after.z), new Vector2(table.TopCentre.x, table.TopCentre.z)), Is.EqualTo(radius).Within(1e-5f));
             Assert.That(table.WorldToSite(after).x, Is.EqualTo(site.x).Within(1e-3f), "Site coordinates must survive rotation.");
 
+            // Resizing keeps the whole site on the slab with the same exaggeration, within limits.
+            float startWidth = table.modelWidth;
+            foreach (float requested in new[] { 10f, 0f })
+            {
+                session.SetModelWidth(requested);
+                Assert.That(table.modelWidth, Is.EqualTo(requested > 1 ? TabletopModel.MaxWidth : TabletopModel.MinWidth));
+                Assert.That(manifest.width * table.Scale, Is.EqualTo(table.modelWidth).Within(1e-4f));
+                Assert.That(table.SiteRoot.lossyScale.y, Is.EqualTo(table.VerticalScale).Within(1e-7f));
+                Vector3 floor = table.SiteToWorld(new Vector3(0, manifest.elevationMin - manifest.referenceElevation, 0));
+                Assert.That(floor.y, Is.EqualTo(table.TopCentre.y).Within(1e-4f));
+            }
+            session.SetModelWidth(startWidth);
+
             // From the starting overview, lean right in over the model.
-            session.Terrain.detailRadius = .1f;
             session.SetDesktopOrbit(0, 80, .12f);
             float deadline = Time.realtimeSinceStartup + 20;
             while (session.Terrain.LoadedTiles == 0 && Time.realtimeSinceStartup < deadline) yield return null;

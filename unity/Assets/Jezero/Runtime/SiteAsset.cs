@@ -113,12 +113,13 @@ namespace Jezero
             int col = Mathf.FloorToInt(c), row = Mathf.FloorToInt(r), n = site.gridSize;
             if (row < 0 || col < 0 || row >= n - 1 || col >= n - 1) return false;
             int a = row * n + col;
-            int[] indices = { a, a + 1, a + n, a + n + 1 };
-            foreach (int index in indices)
-                if (valid[index] == 0 || (requireLanding && landing[index] == 0)) return false;
+            // No per-call array: this runs thousands of times at startup and every desktop frame.
+            if (!Usable(a, requireLanding) || !Usable(a + 1, requireLanding) || !Usable(a + n, requireLanding) || !Usable(a + n + 1, requireLanding))
+                return false;
             y = Mathf.Lerp(Mathf.Lerp(height[a], height[a + 1], c - col),
                            Mathf.Lerp(height[a + n], height[a + n + 1], c - col), r - row);
             return !float.IsNaN(y) && !float.IsInfinity(y);
         }
+        bool Usable(int index, bool requireLanding) => valid[index] != 0 && (!requireLanding || landing[index] != 0);
     }
 }

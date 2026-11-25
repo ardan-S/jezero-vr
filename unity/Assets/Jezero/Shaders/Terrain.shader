@@ -11,13 +11,17 @@ Shader "Jezero/ScientificTerrain"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
-            Cull Off
+            // Surfaces face up and tile skirts face out, so a head inside the
+            // model sees through it rather than the underside of the terrain.
+            Cull Back
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile _ LOD_FADE_CROSSFADE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -38,6 +42,9 @@ Shader "Jezero/ScientificTerrain"
             half4 Frag(Varyings input):SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                #ifdef LOD_FADE_CROSSFADE
+                LODFadeCrossFade(input.positionCS);
+                #endif
                 half4 colour = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 clip(colour.a - .5);
                 Light sun = GetMainLight();

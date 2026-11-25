@@ -232,7 +232,7 @@ namespace Jezero.Editor
 
         // Bump when import settings change (mesh layout, texture size/compression,
         // prefab structure) so existing workspaces re-import automatically.
-        const int ImporterVersion = 4;
+        const int ImporterVersion = 5;
         static string StampPath => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "JezeroTerrainImport.stamp"));
         static string ImportStamp(string folder)
         {
@@ -345,16 +345,21 @@ namespace Jezero.Editor
             var detail = new GameObject(tile.id);
             var component = detail.AddComponent<TerrainTile>();
             component.modes = materials;
-            var lods = new LOD[tile.lodSteps.Length];
+            // The finest level only switches in with an eye ~2 cm from a 2.4 cm tile,
+            // yet it was ~78% of all mesh data: skip it. The others keep their thresholds.
+            int first = FinestLevelsSkipped(tile.lodSteps.Length), last = tile.lodSteps.Length - 1;
+            var lods = new LOD[tile.lodSteps.Length - first];
             component.surfaces = new Renderer[lods.Length];
             Mesh coarsest = null;
-            for (int level = 0; level < lods.Length; level++)
+            for (int level = first; level <= last; level++)
             {
                 int step = tile.lodSteps[level];
-                coarsest = ImportMesh(Path.Combine(source, $"lod_{step}.jmesh"), target + $"/lod_{step}.asset");
+                // Not readable: no CPU copy is kept and the mesh can use async GPU
+                // upload. The coarsest stays readable; the context mesh is copied from it.
+                coarsest = ImportMesh(Path.Combine(source, $"lod_{step}.jmesh"), target + $"/lod_{step}.asset", level == last);
                 var go = MeshObject($"LOD {step} m", detail.transform, coarsest, materials[0]);
-                component.surfaces[level] = go.GetComponent<Renderer>();
-                lods[level] = new LOD(level == lods.Length - 1 ? .00001f : .6f / Mathf.Pow(2.4f, level), new[] { component.surfaces[level] });
+                component.surfaces[level - first] = go.GetComponent<Renderer>();
+                lods[level - first] = new LOD(LodThreshold(level, last), new[] { component.surfaces[level - first] });
             }
             var group = detail.AddComponent<LODGroup>();
             group.SetLODs(lods);
@@ -374,12 +379,77 @@ namespace Jezero.Editor
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
             return AssetDatabase.LoadAssetAtPath<TextAsset>(path);
         }
-        static Mesh ImportMesh(string source, string target)
+        static int FinestLevelsSkipped(int levels) => levels > 2 ? 1 : 0;
+        static float LodThreshold(int level, int last) => level == last ? .00001f : .6f / Mathf.Pow(2.4f, level);
+        static Mesh ImportMesh(string source, string target, bool readable)
         {
             var mesh = MeshCodec.Read(File.ReadAllBytes(source));
             mesh.name = Path.GetFileNameWithoutExtension(source);
             AssetDatabase.CreateAsset(mesh, target);
+            if (!readable) SetReadable(mesh, false);
             return mesh;
+        }
+        static void SetReadable(Mesh mesh, bool readable)
+        {
+            var serialized = new SerializedObject(mesh);
+            var property = serialized.FindProperty("m_IsReadable");
+            if (property.boolValue == readable) return;
+            property.boolValue = readable;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(mesh);
+        }
+
+        /// <summary>
+        /// Bring an existing import up to importer 5 in minutes instead of a full
+        /// re-import: drop each tile's unseen finest level (and delete its mesh) and
+        /// make the remaining detailed meshes non-readable. Safe to run twice.
+        /// </summary>
+        [MenuItem("Jezero/Optimise imported tiles (faster loading)")]
+        public static void OptimiseImportedTiles()
+        {
+            var site = AssetDatabase.LoadAssetAtPath<SiteAsset>(ResourceRoot + "/Site.asset");
+            if (site == null) { Debug.LogError("[Jezero] No imported terrain to optimise."); return; }
+            PlayerSettings.enableFrameTimingStats = true;
+            int changed = 0, index = 0;
+            long freed = 0;
+            try
+            {
+                foreach (var tile in site.manifest.tiles)
+                {
+                    index++;
+                    string folder = ResourceRoot + "/Tiles/" + tile.id, path = folder + "/detail.prefab";
+                    if (!File.Exists(path)) continue;
+                    if (EditorUtility.DisplayCancelableProgressBar("Optimising Jezero tiles", tile.id, index / (float)site.manifest.tiles.Length)) break;
+                    int skip = FinestLevelsSkipped(tile.lodSteps.Length);
+                    var root = PrefabUtility.LoadPrefabContents(path);
+                    try
+                    {
+                        var group = root.GetComponent<LODGroup>();
+                        var tileComponent = root.GetComponent<TerrainTile>();
+                        var lods = group.GetLODs();
+                        if (skip == 0 || lods.Length != tile.lodSteps.Length) continue; // already optimised
+                        foreach (var renderer in lods[0].renderers) UnityEngine.Object.DestroyImmediate(renderer.gameObject);
+                        var kept = lods.Skip(1).ToArray();
+                        group.SetLODs(kept);
+                        group.RecalculateBounds();
+                        tileComponent.surfaces = tileComponent.surfaces.Skip(1).ToArray();
+                        for (int i = 0; i < kept.Length - 1; i++)
+                            foreach (var renderer in kept[i].renderers)
+                                SetReadable(renderer.GetComponent<MeshFilter>().sharedMesh, false);
+                        PrefabUtility.SaveAsPrefabAsset(root, path);
+                    }
+                    finally { PrefabUtility.UnloadPrefabContents(root); }
+                    string finest = folder + $"/lod_{tile.lodSteps[0]}.asset";
+                    if (File.Exists(finest)) { freed += new FileInfo(finest).Length; AssetDatabase.DeleteAsset(finest); }
+                    changed++;
+                }
+                AssetDatabase.SaveAssets();
+            }
+            finally { EditorUtility.ClearProgressBar(); }
+            // The workspace now matches what importer 5 builds, so it is not re-imported.
+            if (File.Exists(StampPath) && changed > 0)
+                File.WriteAllText(StampPath, ImportStamp(ExportFolder()));
+            Debug.Log($"[Jezero] Optimised {changed} tiles; freed {freed / 1e9:F1} GB of unseen 2 m meshes.");
         }
         static Material Material(Texture2D texture, int mode, string path)
         {
@@ -421,6 +491,8 @@ namespace Jezero.Editor
             PlayerSettings.companyName = "Jezero VR Contributors";
             PlayerSettings.productName = "Jezero VR Prototype";
             PlayerSettings.colorSpace = ColorSpace.Linear;
+            // GPU times in the [Jezero perf] log lines.
+            PlayerSettings.enableFrameTimingStats = true;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
@@ -450,6 +522,9 @@ namespace Jezero.Editor
             pipeline.msaaSampleCount = 4;
             pipeline.supportsHDR = false;
             pipeline.renderScale = 1;
+            pipeline.shadowDistance = 0;
+            // Without this the settings above were never written to URP.asset.
+            EditorUtility.SetDirty(pipeline);
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;
             ConfigureXR();
@@ -494,6 +569,9 @@ namespace Jezero.Editor
                     if (touchPlus != null) touchPlus.enabled = true;
                     var simple = openXR.GetFeature<KHRSimpleControllerProfile>();
                     if (simple != null) simple.enabled = true;
+                    // Depth lets the runtime reproject (e.g. Link's ASW) a late frame
+                    // with correct parallax instead of judder.
+                    openXR.depthSubmissionMode = OpenXRSettings.DepthSubmissionMode.Depth24Bit;
                     if (target == BuildTargetGroup.Android)
                     {
                         // Standalone Quest: the Meta feature writes the VR launcher manifest
@@ -512,7 +590,8 @@ namespace Jezero.Editor
         }
         public static void BuildWindows()
         {
-            Build(BuildTarget.StandaloneWindows64, "../builds/Windows/JezeroVR.exe");
+            // Release build: the event runs this, and development builds are slower.
+            Build(BuildTarget.StandaloneWindows64, "../builds/Windows/JezeroVR.exe", BuildOptions.None);
         }
         public static void BuildAndroid()
         {

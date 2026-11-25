@@ -6,8 +6,24 @@ namespace Jezero
 {
     public sealed class PanelAction : MonoBehaviour
     {
+        static readonly Color Idle = new Color(.12f, .17f, .20f), Hover = new Color(.20f, .42f, .48f), Pressed = new Color(1f, .69f, .32f);
         public Action action;
-        public void Invoke() => action?.Invoke();
+        public Image background;
+        float hoveredUntil, pressedUntil;
+        public void Invoke()
+        {
+            pressedUntil = Time.unscaledTime + .2f;
+            Debug.Log($"[Jezero] Panel button pressed: {name}");
+            action?.Invoke();
+        }
+        /// <summary>Called every frame a pointer is over this button.</summary>
+        public void Highlight() => hoveredUntil = Time.unscaledTime + .05f;
+        void Update()
+        {
+            // Hover and a brief press flash make it obvious what the trigger will do.
+            if (background != null)
+                background.color = Time.unscaledTime < pressedUntil ? Pressed : Time.unscaledTime < hoveredUntil ? Hover : Idle;
+        }
     }
 
     public sealed class VisitorPanel : MonoBehaviour
@@ -17,6 +33,7 @@ namespace Jezero
         static readonly Color Amber = new Color(1f, .69f, .32f);
         Font font;
         Text subtitle, layerTitle, legend, status, credits;
+        string subtitlePrefix;
         bool showingCredits;
         GameObject creditsOverlay;
         Text[] modeLabels;
@@ -52,7 +69,8 @@ namespace Jezero
             var blocker = gameObject.AddComponent<BoxCollider>();
             blocker.size = new Vector3(960, 640, 1);
             Label("JEZERO / TABLETOP EXPLORER", -425, 270, 850, 38, 29, Amber);
-            subtitle = Label((asset.manifest.isCalibration ? "CALIBRATION LAB · SYNTHETIC SURFACE · NOT MARS\n" : "WESTERN JEZERO · DATA-DERIVED TERRAIN\n") + ScaleText(controller.Table.Scale),
+            subtitlePrefix = asset.manifest.isCalibration ? "CALIBRATION LAB · SYNTHETIC SURFACE · NOT MARS\n" : "WESTERN JEZERO · DATA-DERIVED TERRAIN\n";
+            subtitle = Label(subtitlePrefix + ScaleText(controller.Table.Scale),
                              -425, 232, 850, 46, 17, asset.manifest.isCalibration ? Amber : White);
             Label("One landscape. Four ways to observe it.", -425, 181, 850, 30, 22, White);
             modeLabels = new Text[4];
@@ -67,7 +85,7 @@ namespace Jezero
             var gradientObject = Element("Legend", transform, 0, -40, 850, 12);
             gradient = gradientObject.AddComponent<RawImage>();
             Label("HOW TO EXPLORE", -425, -88, 850, 26, 16, Amber);
-            Label("THUMBSTICK left/right rotates the model · LEAN IN or walk around for detail\nA cycles views · B brings this panel back · POINT + TRIGGER presses buttons",
+            Label("RIGHT STICK rotates · LEFT STICK up/down resizes, left/right lowers/raises · LEAN IN for detail\nA cycles views · B brings this panel back · POINT + TRIGGER presses · HOLD TRIGGER for place names",
                   -425, -120, 850, 58, 16, White);
             Button("RESET VISIT", -318, -270, 196, 44, () => session.ResetVisit());
             Button("RECENTRE TABLE", -80, -270, 250, 44, () => session.Recentre());
@@ -88,10 +106,14 @@ namespace Jezero
             SetMode(0);
         }
 
+        public void SetScale(float scale)
+        {
+            if (subtitle != null) subtitle.text = subtitlePrefix + ScaleText(scale);
+        }
         public static string ScaleText(float scale)
         {
             float metresPerCm = .01f / scale;
-            return $"Scale 1 : {1 / scale:N0} · 1 cm = {(metresPerCm < 10 ? metresPerCm.ToString("F1") : metresPerCm.ToString("N0"))} m · true vertical scale";
+            return $"Scale 1 : {1 / scale:N0} · 1 cm = {(metresPerCm < 10 ? metresPerCm.ToString("F1") : metresPerCm.ToString("N0"))} m · heights ×{TabletopModel.VerticalExaggeration:0}";
         }
         /// <summary>Stand the panel at the visitor's front-left, clear of the table, facing them.</summary>
         public void PlaceBeside(Camera camera)
@@ -100,8 +122,10 @@ namespace Jezero
             Vector3 forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
             forward = forward.sqrMagnitude < .01f ? Vector3.forward : forward.normalized;
             Vector3 direction = Quaternion.Euler(0, -55, 0) * forward;
-            transform.position = camera.transform.position + direction * 1.0f + Vector3.down * .2f;
-            transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            // Below eye level and tilted back like a lectern, so it reads at a glance
+            // without blocking the view of the table.
+            transform.position = camera.transform.position + direction * 1.0f + Vector3.down * .45f;
+            transform.rotation = Quaternion.LookRotation(direction, Vector3.up) * Quaternion.Euler(20, 0, 0);
         }
         public void SetMode(int mode)
         {
@@ -158,7 +182,7 @@ namespace Jezero
             GUILayout.Label((site.manifest.isCalibration ? "SYNTHETIC CALIBRATION · NOT MARS\n" : "WESTERN JEZERO\n") + ScaleText(session.Table.Scale), desktopBody);
             GUILayout.Space(8);
             if (GUILayout.Button("Hide guide [M] — explore the landscape", desktopButton, GUILayout.MinHeight(42))) desktopVisible = false;
-            GUILayout.Label("Drag to walk around the table. Scroll zooms towards the cursor (W/S also lean in/out). Middle-drag, Shift+drag or arrow keys pan. Q/E (or A/D) rotate the model, like the thumbstick. R resets.", desktopBody);
+            GUILayout.Label("Drag to walk around the table. Scroll zooms towards the cursor (W/S also lean in/out). Middle-drag, Shift+drag or arrow keys pan. Q/E (or A/D) rotate the model, like the thumbstick. R resets. L shows place names.", desktopBody);
             GUILayout.Space(8);
             GUILayout.Label("Scientific view", desktopHeading);
             int selected = GUILayout.SelectionGrid(session.CurrentMode, DesktopModes, 2, desktopButton, GUILayout.Height(88));
@@ -180,12 +204,6 @@ namespace Jezero
             showingCredits = !showingCredits;
             creditsOverlay.SetActive(showingCredits);
             creditsOverlay.transform.SetAsLastSibling();
-        }
-        public static bool Click(Ray ray)
-        {
-            if (!Physics.Raycast(ray, out var hit, 8, 1 << 5)) return false;
-            hit.collider.GetComponent<PanelAction>()?.Invoke();
-            return true;
         }
         public static GameObject Element(string name, Transform parent, float x, float y, float width, float height)
         {
@@ -214,10 +232,14 @@ namespace Jezero
         Text Button(string value, float x, float y, float width, float height, Action action)
         {
             var go = Element(value, transform, x, y, width, height);
-            go.AddComponent<Image>().color = new Color(.12f, .17f, .20f);
+            var image = go.AddComponent<Image>();
+            image.color = new Color(.12f, .17f, .20f);
             var box = go.AddComponent<BoxCollider>();
-            box.size = new Vector3(width, height, 1);
-            go.AddComponent<PanelAction>().action = action;
+            // Deep enough that a slightly oblique ray hits the button, not the panel behind it.
+            box.size = new Vector3(width, height, 3);
+            var button = go.AddComponent<PanelAction>();
+            button.action = action;
+            button.background = image;
             var label = Element("Label", go.transform, 0, 0, width - 8, height);
             var text = label.AddComponent<Text>();
             text.font = font;
