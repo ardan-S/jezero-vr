@@ -41,6 +41,7 @@ namespace Jezero
             foreach (var label in pinLabels) label.SetActive(visible);
         }
         float baseWidth, baseScale;
+        static Material solidMaterial;
 
         public void Initialize(SiteManifest manifest)
         {
@@ -292,6 +293,10 @@ namespace Jezero
             Destroy(go.GetComponent<Collider>());
             go.transform.SetParent(parent, false);
             var renderer = go.GetComponent<Renderer>();
+            // In a player, CreatePrimitive assigns the built-in Standard material,
+            // which URP draws as pink. The builder saves a URP Lit material for builds.
+            if (solidMaterial == null) solidMaterial = Resources.Load<Material>("Jezero/Solid");
+            if (solidMaterial != null) renderer.sharedMaterial = solidMaterial;
             renderer.material.color = colour;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;

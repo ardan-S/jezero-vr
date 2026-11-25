@@ -140,6 +140,7 @@ namespace Jezero.Editor
             site.pointerMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
             site.pointerMaterial.color = new Color(.2f, .85f, .9f);
             AssetDatabase.CreateAsset(site.pointerMaterial, ResourceRoot + "/Pointer.mat");
+            EnsureSolidMaterial();
             var skyShader = Shader.Find("Skybox/Procedural");
             if (skyShader != null && !manifest.isCalibration)
             {
@@ -598,8 +599,21 @@ namespace Jezero.Editor
             // Release build: the headset build is also the frame-rate benchmark.
             Build(BuildTarget.Android, "../builds/Android/JezeroVR.apk", BuildOptions.None);
         }
+        /// <summary>URP Lit material for the table's primitives. Players otherwise get the
+        /// built-in Standard material, which URP renders pink.</summary>
+        static void EnsureSolidMaterial()
+        {
+            const string path = ResourceRoot + "/Solid.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) throw new InvalidOperationException("URP Lit shader not found");
+            Directory.CreateDirectory(ResourceRoot);
+            AssetDatabase.CreateAsset(new Material(shader) { name = "Solid" }, path);
+            AssetDatabase.SaveAssets();
+        }
         static void Build(BuildTarget target, string location, BuildOptions options = BuildOptions.Development)
         {
+            EnsureSolidMaterial();
             Directory.CreateDirectory(Path.GetDirectoryName(location));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath },
                 target = target, locationPathName = location, options = options });
