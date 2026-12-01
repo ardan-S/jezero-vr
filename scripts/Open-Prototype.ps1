@@ -100,7 +100,9 @@ if (([DateTime]$hostReport.CheckedUtc).ToUniversalTime() -lt $hostCheckBegan -or
     throw "Windows system queries did not pass the startup check. Unity has not been started. Read $hostReportPath; a Windows restart previously restored these queries, but a recurring failure needs host/provider investigation. Do not rebuild the terrain Library for this condition."
 }
 foreach ($name in @('Assets', 'Packages', 'ProjectSettings')) {
-    & robocopy.exe (Join-Path $sourceProject $name) (Join-Path $project $name) /E /R:1 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+    # Generated terrain belongs to each workspace (it depends on -DetailTiles); never
+    # copy a checkout's stale copy over it.
+    & robocopy.exe (Join-Path $sourceProject $name) (Join-Path $project $name) /E /R:1 /W:1 /NFL /NDL /NJH /NJS /XD (Join-Path $sourceProject 'Assets/Jezero/Generated') | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Could not copy $name to the Windows workspace" }
 }
 $previousLog = Join-Path $logs 'prepare.log'
