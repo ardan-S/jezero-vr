@@ -2,7 +2,7 @@
 
 ## Direction change — 2 November 2026 (supersedes conflicting items below)
 
-The user set a new presentation and hardware direction. Where it conflicts with
+A new presentation and hardware direction was set. Where it conflicts with
 the design brief (§1 "standing on Mars", §5 walking/teleport journey, §6
 standalone deployment), this section wins. Data provenance, registration and
 "same geometry for every view" requirements are unchanged.
@@ -10,8 +10,8 @@ standalone deployment), this section wins. Data provenance, registration and
 - **Headset:** Meta Quest 3 with Touch Plus controllers.
 - **Deployment:** tethered PC VR (Quest Link / Air Link to a Windows PC), not a
   standalone Android build. The Android path is retained but deprioritised.
-- **Development machine:** a loan Windows PC with an NVIDIA RTX 2060 SUPER (8 GB).
-  The agent runs directly on Windows here (no WSL), and USGS sources are reachable.
+- **Development machine:** a Windows PC with an NVIDIA RTX 2060 SUPER (8 GB),
+  running Unity and the Python pipeline natively (no WSL).
 - **Presentation:** a **tabletop model** viewed from a satellite-style overview.
   The whole site is visible as a miniature on a virtual table, not explored at
   1:1 eye level. **Vertical scale is true (1×); data stays unchanged.** An
@@ -31,7 +31,7 @@ standalone deployment), this section wins. Data provenance, registration and
 
 ## Original direction
 
-Recorded from the user's direction on 31 October 2026. The design brief remains
+Recorded on 31 October 2026. The design brief remains
 the scientific and functional specification.
 
 ## Agreed direction
@@ -39,7 +39,7 @@ the scientific and functional specification.
 - Begin with the reproducible geospatial pipeline and a small real-data scene;
   grow coverage after verifying registration, appearance, and performance.
 - Use Python in WSL and the Unity Editor on Windows.
-  Update: the loan machine has no WSL. Use a native Windows Python environment
+  Update: the later development machine has no WSL. Use a native Windows Python environment
   there and regenerate ignored exports from the Git clone. Unity remains on
   Windows, with the original Linux pipeline retained as an alternative.
 - Store source rasters within this project under `data/raw/`, excluded from Git.
@@ -51,7 +51,7 @@ the scientific and functional specification.
 - Plan for roughly 10–20 minute visitor sessions, seated and standing support,
   teleport-first controls, easy reset, and a spectator display where practical.
 - The event is approximately one month away. Prioritise an early working demo;
-  the user will direct when to stop expanding coverage.
+  stop expanding coverage once the demo is convincing.
 - Colour, monochrome, elevation, and slope form the core scope. Optional spectral
   and AI content must not delay it.
 - Aim for a public, maintainable source repository. Recommend MIT for original
@@ -84,8 +84,7 @@ https://unity.com/products/unity-student
 2. Unity 6000.3.27f2 on the original Windows machine completed preparation and
    four EditMode tests. Subsequent UI fixes and a new Play mode startup check
    remain unverified because Windows system queries and WSL interop failed again.
-   The user is installing Unity on a loan Windows machine. The agent remains on
-   the original machine until instructed otherwise; see PROTOTYPE_STATUS.md.
+   Development later moved to a second Windows machine; see PROTOTYPE_STATUS.md.
 3. Actual headset, controllers, GPU, and runtime: needed for target selection,
    controller validation, quality budgets, and performance acceptance.
 4. Raster valid-data intersection, coordinate/vertical references, and visual

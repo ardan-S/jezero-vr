@@ -13,8 +13,8 @@ all **4 Unity EditMode tests passed**, and the launcher opened the Editor. The
 Python pipeline's suite contains **32 tests**, including portable checksum paths
 for Windows exports. Interactive Play mode,
 real Mars data, executable builds and headset operation remain unverified.
-Source-download DNS and Windows/WSL process interoperability remain blocked in
-the agent session; the user ran the Windows workflow successfully.
+Source downloads and Windows process launches failed from WSL; the native
+Windows workflow ran successfully.
 The subsequent Play mode report exposed an extra scene camera and an unreadable
 desktop world panel. A fix now explicitly opens the Prototype scene and provides
 a desktop screen panel; a new startup smoke test enters Play mode. These latest
@@ -62,9 +62,8 @@ exists, otherwise the synthetic calibration set, and its last line says which.
 Importing the real 11 km site (484 tiles) takes about 10 minutes the first
 time in a workspace, or after the export changes. Later launches detect the unchanged export and skip the tile
 import (a few minutes). Add `-ReimportTerrain` to force a full import. On the
-RTX loan PC, `-JobWorkerCount 8` is safe and faster than the laptop default of 2.
-The Windows preparation/test/open workflow has been verified through the user's
-saved logs. The agent cannot directly launch Windows applications in this session.
+RTX 2060 SUPER PC, `-JobWorkerCount 8` is safe and faster than the laptop default
+of 2. The Windows preparation/test/open workflow has been verified through saved logs.
 
 The launcher prints its Unity PID and updates the console every 30 seconds with
 the stage log's age. The importer records named phases and tile progress in

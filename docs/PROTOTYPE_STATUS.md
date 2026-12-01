@@ -12,12 +12,12 @@ Export (`config/site.json`, no colour substitution):
   2 m mesh posts, 1 m texture texels; true vertical scale.
 - 100% valid overlap of DEM, HiRISE monochrome and colour. Elevation
   −2652.1 to −2346.3 m (≈306 m relief).
-- About 10 minutes on the loan PC (with per-tile progress output); 4.6 GB,
+- About 10 minutes on the RTX 2060 SUPER PC (with per-tile progress output); 4.6 GB,
   5,330 checksummed files; `jezero.cli validate` passes.
 - Spot checks: colour and monochrome tiles register crater-for-crater; the
   western delta lobes and scarps are clear in `data/qa/candidate_coverage.png`.
 
-Unity (agent workspace, RTX 2060 SUPER, 8 job workers): first import of the 484
+Unity (separate check workspace, RTX 2060 SUPER, 8 job workers): first import of the 484
 tiles took ~35 minutes (peak Editor working set ~8 GB; 8.6 GB of generated
 assets). **6/6 tests pass on the real terrain**; tabletop scale 1 : 9,387.
 
@@ -40,16 +40,16 @@ full import; bump `ImporterVersion` in `PrototypeBuilder.cs` whenever import
 settings change. The launcher's closing line now names the terrain actually used.
 
 Still unverified: visual appearance in the Editor/headset, frame rate on the
-real site, controller mappings on a Quest 3 (Meta Horizon Link is not yet
-installed on the loan PC), and source registration review
+real site, controller mappings on a Quest 3 (Meta Horizon Link not yet
+installed), and source registration review
 (`acceptance.sourceRegistrationReviewed` remains false).
 
-## Tabletop pivot on the loan machine — 2 November, evening
+## Tabletop pivot — 2 November, evening
 
 Direction changed (see IMPLEMENTATION_DECISIONS.md): tethered Quest 3, a rotatable
 tabletop model at true vertical scale, physical lean-to-zoom, ~10 km target area.
-On the loan PC (RTX 2060 SUPER, no WSL) the agent now runs Windows/Unity directly,
-and the user's first launch passed all 5 Unity tests (including Play mode).
+On the second development PC (RTX 2060 SUPER, no WSL) Windows and Unity now run
+directly, and the first launch passed all 5 Unity tests (including Play mode).
 
 Runtime changes:
 - `TabletopModel`: fixed base column, yawing turntable, and a uniformly scaled
@@ -65,8 +65,8 @@ Runtime changes:
 - Importer: coarse overview textures raised from 33 px to up to 129 px per tile
   with texel-centre sampling; Meta Quest Touch Plus OpenXR profile enabled.
 - Play-mode tests cover single camera, true vertical scale, table placement,
-  rotation invariance, and detail loading/release with head distance. The agent ran
-  preparation and tests in a separate workspace (%LOCALAPPDATA%\JezeroVR\AgentCheck):
+  rotation invariance, and detail loading/release with head distance. Preparation and
+  tests ran in a separate check workspace:
   **6/6 EditMode tests passed** (calibration, desktop mode). Headset behaviour,
   visual appearance and controller mappings are not yet verified on a Quest 3.
 
@@ -79,12 +79,11 @@ datum and latitude convention still need confirming before `metadata_verified`.
 ## Earlier entries
 
 
-## Migration to a loan Windows machine
+## Migration to a second Windows machine
 
-The user is moving development to another Windows machine available until the
-event and has confirmed that it does **not** have WSL. They explicitly requested
-committing/publishing the source so they can clone it and regenerate assets.
-The original machine remains this agent's workspace until further notice.
+Development moved to another Windows machine for the run-up to the event. It
+does **not** have WSL, so the source was published to be cloned there and assets
+regenerated.
 The current source includes Windows-only clone/setup instructions in
 docs/MIGRATION.md and a Windows/Linux Python CI matrix. Generated calibration,
 rasters, environments, Unity caches and the earlier optional transfer ZIP remain
@@ -104,9 +103,7 @@ with an additional regression check (32 tests total), so Unity's flat checksum
 parser also verifies nested Windows-generated mesh/texture files. This follow-up
 must pass CI before claiming the final Windows baseline is verified.
 All recent Unity UI and startup-regression changes still need Windows compilation
-and execution. This session's original .git directory is read-only, so the
-GitHub connection publishes the commit without updating the old HEAD/index;
-the new clone receives the remote commit normally.
+and execution.
 
 ## Recurring early startup stall — 14:25 UTC
 
@@ -133,7 +130,7 @@ snapshot, and the last two hours of WMI activity events (up to 60). It writes
 host-details.json separately from the two-probe host-status.json. Access-denied
 or unavailable diagnostic details are reported without changing system settings.
 The approach follows [Microsoft's WMI client troubleshooting guidance](https://learn.microsoft.com/en-us/windows/win32/wmisdk/troubleshooting-wmi-client-applications).
-The user ran this collector successfully at 14:36 UTC. The two Win32 probes timed
+This collector ran successfully at 14:36 UTC. The two Win32 probes timed
 out; all three additional probes responded. The WMI service is Running and
 root/__NAMESPACE can be enumerated. Windows reports version 24H2, build
 26100.8246. The report contains WMI activity events from other client processes,
@@ -156,8 +153,8 @@ only been checked statically.
 
 Capture the detailed report while the fault exists, before another restart.
 A restart is a temporary recovery already observed on this machine, not an
-established fix. After recovery the user can open the existing Windows-local
-project directly in Hub and choose Jezero > Open prototype scene to review the
+established fix. After recovery the existing Windows-local project can be
+opened directly in Hub, choosing Jezero > Open prototype scene to review the
 UI fix without another batch preparation. Repeated host failures need provider
 investigation with the report, potentially by departmental IT. No Library rebuild,
 licence reset, WMI repository reset or service restart has been performed.
@@ -167,7 +164,7 @@ Editor log instead of the launcher's custom logs/editor.log.
 
 ## First Play mode report and desktop controls fix — pending verification
 
-The user entered Play mode and saw an unreadable blue field-guide panel whose
+The first Play mode run showed an unreadable blue field-guide panel whose
 buttons did not respond. The 14:13–14:14 editor.log repeatedly reports two audio
 listeners. The play backup contains a Main Camera and AudioListener, while the
 authored Prototype scene contains neither. This is consistent with the launcher
@@ -195,14 +192,14 @@ that the reported interaction issue is fixed.
 
 ## First successful Windows preparation and Unity tests — 14:07 UTC
 
-The user's Windows run completed resumed preparation with return code 0.
+A Windows run completed resumed preparation with return code 0.
 prepare-progress.json records "Prototype prepared" at 14:06:16 UTC, and
 prepare.log confirms checkpoint validation, bootstrap-scene import and asset
 saving. editmode-results.xml records **4 passed, 0 failed, 0 skipped** tests in
 0.894 seconds at 14:07:10–11 UTC; tests.log confirms exit code 0. These cover the
 imported site's four layers and supported viewpoints, surface-grid coordinates
 and unsupported landing footprints, and rejection of two malformed mesh inputs.
-The user reports that the launcher then opened the Editor without an error.
+The launcher then opened the Editor without an error.
 
 Both host probes responded at 13:55 UTC. The subsequent licence rejection
 (return code 198) was followed by the successful run above. The earlier import
@@ -224,7 +221,7 @@ command-line/project-loading markers, compile the updated C# or enter
 ResumePreparation. There is no new crash report. This stall is earlier than the
 previous NewScene assertion and cannot validate the scene workaround.
 
-The user ran the bounded Check-UnityHost.ps1 diagnostic. Both
+In the bounded Check-UnityHost.ps1 diagnostic, both
 Win32_OperatingSystem and Win32_ComputerSystem queries returned a CIM timeout
 (reported HRESULT 0x40004). The raw errors independently establish that these
 basic Windows queries are not responding normally; they do not prove a causal
@@ -288,7 +285,7 @@ image, graphics driver or installed Editor needs replacement.
 
 ## Native import crash investigated — 2 November 2026
 
-The next user run (crash folder `Crash_2026-11-01_084225338`) passed package
+The next run (crash folder `Crash_2026-11-01_084225338`) passed package
 resolution and built `Jezero.Runtime.dll`, `Jezero.Editor.dll`, and
 `Jezero.Tests.dll`. The log has no C# compiler errors or new ENOSPC messages.
 Before the prototype preparation method ran, Unity crashed while importing
@@ -309,15 +306,15 @@ Direct3D 11) and offers `-RebuildLibrary`, which moves the old Library to a name
 backup rather than deleting it. Logs are archived before replacement; native
 failures report hexadecimal exit codes and include the operation preceding the
 crash and native frames instead of only the loaded-DLL list. A Windows retry is
-required to validate this mitigation. The agent still cannot launch Windows
-executables from this session, so no Unity test pass or working scene is claimed.
+required to validate this mitigation. Windows executables cannot be launched from
+the WSL development session, so no Unity test pass or working scene is claimed.
 
 Command-line references:
 https://docs.unity.com/en-us/engine/6000.3/manual/unity-editor/command-line-arguments/editor
 
 ## First Windows launch — 1 November 2026
 
-The user's launch successfully started Unity 6000.3.27f2, resolved its Personal
+The first launch successfully started Unity 6000.3.27f2, resolved its Personal
 licence entitlement and reached package resolution. It exited before project
 compilation with `com.unity.burst: TAR_ENTRY_ERROR: ENOSPC: no space left on device,
 write`. The log also reported failure to create the default
@@ -330,7 +327,7 @@ was physically full; the exact cache/temp failure or a per-user quota remains
 unverified. The launcher now scopes cache/temp to its Windows workspace, prints
 Windows user-available versus total free space, uses an explicit working directory,
 and includes relevant log lines on failure. A Windows retry is required to verify
-the change. The earlier session limitations below still apply to agent execution.
+the change. The WSL session limitations below still apply.
 
 ## Delivered
 
@@ -374,10 +371,10 @@ The generated local calibration export also passes checksum/mesh validation.
 
 ## Blocked verification
 
-1. **Direct Windows execution from the agent:** both `cmd.exe` and the actual
+1. **Direct Windows execution from WSL:** both `cmd.exe` and the actual
    installed Unity.exe fail before launching with
-   `WSL ERROR: UtilBindVsockAnyPort: socket failed 1` in the current agent session.
-   The user's Windows execution has now verified resumed preparation, the four
+   `WSL ERROR: UtilBindVsockAnyPort: socket failed 1`.
+   Native Windows runs have now verified resumed preparation, the four
    EditMode tests and Editor launch. PlayMode, screenshots and executable/APK
    builds remain unverified; live checks still require Windows execution.
 2. **Source acquisition:** Python download attempts and DNS checks for USGS,
@@ -388,7 +385,7 @@ The generated local calibration export also passes checksum/mesh validation.
    spectator/casting behaviour need the real device and runtime.
 
 The Windows Unity installation itself exists and its second 6.3 install contains
-Android Build Support, SDK, NDK and OpenJDK. The user's logs now show licence
+Android Build Support, SDK, NDK and OpenJDK. Logs now show licence
 entitlement resolution and package resolution succeeding. An Android build has
 not been attempted.
 

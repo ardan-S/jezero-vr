@@ -5,7 +5,7 @@ changes are needed: everything below is click-and-run.
 
 ## Setting up (once, before doors open)
 
-1. Turn the PC on and sign in to the event account.
+1. Turn the PC on and sign in with the Windows account set up for the event.
 2. Plug the Quest 3 into the PC with the **USB Link cable** (blue USB 3 port).
 3. Open **Meta Horizon Link** (Start menu). Leave it open all day.
 4. Put the headset on. In the headset: **Quick Settings → Link → Launch**.

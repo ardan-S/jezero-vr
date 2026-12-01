@@ -1,14 +1,13 @@
 # Set up a fresh Windows clone
 
-The loan machine does not have WSL. Use Windows Unity and Windows Python;
-no file transfer from the original machine is required. Generated terrain,
-rasters, Python environments and Unity caches remain gitignored and are rebuilt
-locally. Development remains on the original machine until the user confirms
-that the new checkout is the active workspace.
+These steps set up the project on a Windows machine without WSL, using Windows
+Unity and Windows Python. No file transfer from another machine is required.
+Generated terrain, rasters, Python environments and Unity caches remain
+gitignored and are rebuilt locally.
 
 ## Install software
 
-- Git for Windows, with access to the private `ardan-S/VR-Mars` repository.
+- Git for Windows.
 - Windows x64 Python **3.12**, matching the CI configuration. With the official
   Python Install Manager installed, `pymanager install 3.12` installs that runtime;
   then `py -3.12 --version` should report Python 3.12.x. An existing compatible
@@ -39,9 +38,6 @@ git clone https://github.com/ardan-S/VR-Mars.git C:\Projects\VR-Mars
 Set-Location C:\Projects\VR-Mars
 ```
 
-The repository is private, so authenticate as an account with access if Git asks.
-Git for Windows can use its credential manager/browser sign-in; no SSH key
-transfer from the original machine is required for this HTTPS clone.
 If the folder already contains a checkout, use that checkout and `git pull`
 instead of cloning into a nonempty directory.
 
@@ -119,14 +115,12 @@ If a bounded host query times out, the launcher stops before starting Unity and
 saves `host-status.json`. Preserve it rather than repeatedly importing terrain.
 If Unity itself stalls, the launcher reports its PID/log age and limits early
 startup to five minutes. A prior run's preparation phase cannot describe a new
-attempt. Do not assume the old host fault is present on the loan machine without
+attempt. Do not assume a host fault seen on another machine is present without
 checking the new logs.
 
 ## Download real Mars data later
 
-First establish that the calibration scene works. No real Mars rasters have yet
-been downloaded on the original machine, so there are none to transfer. From the
-new checkout, download them using:
+First establish that the calibration scene works, then download the rasters:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Download-Sources.ps1
@@ -148,7 +142,7 @@ the exported assets, not Python or WSL at runtime.
 
 ## Optional WSL route for other development machines
 
-WSL is not needed on the current loan machine. If a future development machine
+WSL is not required. If a development machine
 already has a distribution and Python 3.11 or newer, the existing Linux pipeline
 can also be used. For a checkout at `C:\Projects\VR-Mars`:
 
@@ -165,15 +159,10 @@ Use a separate Linux venv, not the Windows `.venv`. Keep the Unity Editor and
 launcher on Windows. No old distro, Unity Library, package cache or Windows
 profile needs to be migrated.
 
-## Preserve the project after the loan
+## Back up local data
 
-Keep authoring changes on one machine after the move. Preserve source through
-Git, and separately back up ignored source rasters and terrain exports before
-returning the loan machine. The brief and `docs/PROTOTYPE_STATUS.md` preserve the
-requirements, known failures and unverified Unity changes for continuing work.
-The original machine's local Git metadata is read-only in the current agent
-session; publishing through the GitHub connection does not update that old
-checkout's local HEAD/index. The new clone receives the published commit normally.
+Source is preserved through Git. Ignored source rasters and terrain exports are
+not, so back them up separately before retiring a machine.
 
 ## Primary setup references
 
