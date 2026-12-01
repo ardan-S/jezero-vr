@@ -127,6 +127,11 @@ textures and Vulkan. `-DetailTiles N` keeps full detail only for the central
 N × N tiles, to fit the headset's memory; the coarse overview still covers the
 whole site. Install with `adb install -r JezeroVR.apk` (Developer Mode on).
 
+The standalone build compiles and is supported, but it has **not been tested on a
+headset**. `-DetailTiles 14` is a starting guess, not a measured budget. If the
+frame rate is poor, lower it. The app logs frame timings as `[Jezero perf]` lines,
+which you can read with `adb logcat -s Unity`.
+
 ## Launcher options
 
 | Option | Effect |

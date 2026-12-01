@@ -1,0 +1,57 @@
+name: Bug report
+description: Something doesn't work in the app, the build scripts or the terrain pipeline.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Jezero VR. This is a finished project maintained on a
+        best-effort basis, so a clear report with logs is the fastest way to a fix.
+        For build and launcher problems, check [TROUBLESHOOTING.md](https://github.com/ardan-S/VR-Mars/blob/main/docs/TROUBLESHOOTING.md) first.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem?
+      options:
+        - Windows release, in a headset (PC VR)
+        - Windows release, desktop (mouse and keyboard)
+        - Quest standalone APK
+        - Building from source (Unity launcher / Editor)
+        - Terrain pipeline (Python)
+        - Web viewer
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Link in the headset
+        2. Launch JezeroVR.exe
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag, or the commit hash if you built from source.
+  - type: textarea
+    id: setup
+    attributes:
+      label: Hardware and software
+      description: As relevant. OS, GPU, headset and connection (Link cable, Air Link, other OpenXR runtime), Unity or Python version.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Built app: `Player.log` in `%USERPROFILE%\AppData\LocalLow\<company>\<product>\`.
+        Launcher: `prepare.log` / `tests.log` in `%LOCALAPPDATA%\JezeroVR\Prototype\logs`.
+        Python: the full command output.
+      render: text

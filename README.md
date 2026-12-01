@@ -10,8 +10,8 @@ HiRISE orbital data. Walk around the table, lean in and watch the detail sharpen
 spin the model, and switch between colour, monochrome, elevation and slope views
 of the same surface.
 
-It was built for the **RSM175** event, where it ran on a Meta Quest 3 tethered to
-a Windows PC.
+It was developed for **Imperial College London's RSM175** public event on
+27 November 2026, where it ran on a Meta Quest 3 tethered to a Windows PC.
 
 <!-- TODO: 2×2 still of the four views (docs/media/views.png). -->
 
@@ -19,12 +19,18 @@ a Windows PC.
 
 | If you have… | Do this |
 | --- | --- |
-| Nothing but a browser | Watch the video. <!-- TODO: link --> |
+| Nothing but a browser | Watch the video, <!-- TODO: link --> or explore the model in the web viewer. <!-- TODO: GitHub Pages link --> |
 | A Windows PC | Download the Windows build from [Releases](../../releases). Without a headset it runs with mouse and keyboard. |
-| A Quest 3 and a VR-capable PC | Download the same Windows build, connect the headset with Quest Link, start Link in the headset, *then* start Jezero VR. |
+| A Quest 3 and a VR-capable PC | Download the same Windows build, connect the headset with Quest Link, start Link in the headset, *then* start Jezero VR. **This is the tested setup.** |
+| A Quest 3 on its own | Sideload the standalone APK from [Releases](../../releases). It is supported but its performance is untested; see below. |
 
 The PC build uses OpenXR. It was tested with a Quest 3 over a Link cable on an
 NVIDIA RTX 2060 SUPER. Other OpenXR PC headsets may work but are untested.
+
+The standalone Quest build shows full detail only near the centre of the site, so
+it fits in the headset's memory; the overview still covers everything. It builds
+and is supported, but it has never been tested on a headset. Expect lower detail
+and possibly a lower frame rate than PC VR. Reports are welcome.
 
 ## What you're looking at
 
@@ -107,6 +113,12 @@ The export format is specified in [docs/ASSET_FORMAT.md](docs/ASSET_FORMAT.md).
 
 ## Build from source
 
+You don't need to build anything to try Jezero VR: the release builds already
+include the terrain. Building the real site yourself means downloading about
+**20 GB** of source rasters and needs about 30 GB of free disk space, plus a
+first Unity import of 10–35 minutes. The synthetic test terrain below needs none
+of that.
+
 You need Windows, Python 3.12, and Unity **6000.3.27f2** (Unity 6.3 LTS) installed
 through Unity Hub. Quick start with the built-in synthetic test terrain, which is
 clearly labelled in the app as not Mars:
@@ -149,4 +161,8 @@ for full credits.
 - Perseverance landing site, traverse and waypoints: NASA/JPL-Caltech
 - Place names: IAU Gazetteer of Planetary Nomenclature and Mars 2020 team names
 
-The original design brief and development log are in [docs/archive](docs/archive/).
+## Project status
+
+Jezero VR is finished and not under active development. Issues and pull requests
+are welcome on a best-effort basis; see [CONTRIBUTING.md](CONTRIBUTING.md). The
+original design brief and development log are in [docs/archive](docs/archive/).
