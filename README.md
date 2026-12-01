@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://ardan-s.github.io/VR-Mars/"><b>Open the web viewer</b></a> ·
-  <!-- TODO: video link --><b>Watch the video</b> ·
+  <a href="https://ardan-s.github.io/VR-Mars/jezero-vr.mp4"><b>Watch the video</b></a> ·
   <a href="../../releases"><b>Download</b></a>
 </p>
 
@@ -30,7 +30,7 @@ Engineering. On the day it ran on a Meta Quest 3 tethered to a Windows PC.
 
 | If you have… | Do this |
 | --- | --- |
-| Nothing but a browser | Explore the model in the [web viewer](https://ardan-s.github.io/VR-Mars/), which works on phones too, or watch the video. <!-- TODO: video link --> |
+| Nothing but a browser | Explore the model in the [web viewer](https://ardan-s.github.io/VR-Mars/), which works on phones too, or [watch the 80-second video](https://ardan-s.github.io/VR-Mars/jezero-vr.mp4). |
 | A Windows PC | Download the Windows build from [Releases](../../releases). Without a headset it runs with mouse and keyboard. |
 | A Quest 3 and a VR-capable PC | Download the same Windows build, connect the headset with Quest Link, start Link in the headset, *then* start Jezero VR. **This is the tested setup.** |
 | A Quest 3 on its own | Sideload the standalone APK from [Releases](../../releases). It is supported but its performance is untested; see below. |

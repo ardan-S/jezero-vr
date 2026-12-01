@@ -166,7 +166,9 @@ terrain detail to load, so the footage is smooth on any GPU.
 
 The shots and captions are defined at the top of `scripts/media/make_media.py`.
 Outputs go to `docs/media/`, apart from the video, which is written to the work
-folder for uploading. Capturing everything takes roughly 15–30 minutes and a few GB.
+folder. It is too big for the repository: copy it to `builds/media/jezero-vr.mp4`
+and run `Publish-WebViewer.ps1`, which serves it from GitHub Pages next to the web
+viewer. Capturing everything takes roughly 15–30 minutes and a few GB.
 
 ## Launcher options
 

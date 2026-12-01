@@ -39,9 +39,13 @@ if (git ls-remote --heads origin gh-pages) {
     Pop-Location
 }
 try {
-    Get-ChildItem $worktree -Force | Where-Object Name -ne '.git' | Remove-Item -Recurse -Force
+    # The video (builds/media, made by scripts/media/make_media.py) is published once
+    # and kept on later publishes from clones that don't have it.
+    $video = 'jezero-vr.mp4'
+    Get-ChildItem $worktree -Force | Where-Object { $_.Name -ne '.git' -and $_.Name -ne $video } | Remove-Item -Recurse -Force
     Copy-Item -Recurse web/* $worktree
     if (Test-Path 'docs/media/social.png') { Copy-Item 'docs/media/social.png' $worktree }
+    if (Test-Path "builds/media/$video") { Copy-Item "builds/media/$video" $worktree }
     New-Item -ItemType File (Join-Path $worktree '.nojekyll') -Force | Out-Null
     Push-Location $worktree
     Invoke-Git add -A

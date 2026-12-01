@@ -10,7 +10,7 @@ then builds:
     docs/media/hero.webp         README hero animation (animated WebP)
     docs/media/views.png         the four views side by side
     docs/media/social.png        1280 x 640 GitHub social preview
-    <work>/jezero-vr.mp4         1080p showcase video (not committed; upload it)
+    <work>/jezero-vr.mp4         1080p showcase video (not committed; copy to builds/media/ and run scripts/web/Publish-WebViewer.ps1)
 
 ffmpeg comes from $FFMPEG, the imageio-ffmpeg package, or PATH. Fonts are Segoe UI
 (Windows). The media show derived CC BY-NC-SA 4.0 imagery: keep the credit.
