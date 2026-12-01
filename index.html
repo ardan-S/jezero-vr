@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Everything is served from this site. If you edit the import map below, update its sha256 here. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/m+e3cbYbtH9pYQ2xVVxXKfkphNjsXlcfj6LnVoL2ag='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Jezero VR · Web Viewer</title>
+  <meta name="description" content="Explore an 11 km piece of Jezero Crater, Mars, built from real HiRISE orbital data. The browser companion to the Jezero VR tabletop.">
+  <meta property="og:title" content="Jezero VR · Web Viewer">
+  <meta property="og:description" content="Jezero Crater, Mars, as a 3D tabletop you can explore in your browser, built from real HiRISE data.">
+  <meta property="og:image" content="https://ardan-s.github.io/jezero-vr/social.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0f0d0e">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23c1633a'/%3E%3Ccircle cx='11' cy='12' r='3' fill='%238e4426'/%3E%3Ccircle cx='20' cy='20' r='4' fill='%238e4426'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three-0.160.0/three.module.js",
+        "three/addons/": "./vendor/three-0.160.0/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene" aria-label="3D model of western Jezero Crater"></div>
+
+  <header class="card intro">
+    <h1>Jezero VR</h1>
+    <p class="sub">Western Jezero Crater, Mars · 11 × 11 km</p>
+    <p class="hint"><span class="mouse">Drag to orbit · scroll to zoom · right-drag to pan</span><span class="touch">Drag to orbit · pinch to zoom · two fingers to pan</span></p>
+  </header>
+
+  <nav class="card toggles" aria-label="Display options">
+    <button id="names" aria-pressed="true" title="Place names (L)">Names</button>
+    <button id="route" aria-pressed="true" title="Perseverance's route (T)">Rover route</button>
+    <button id="exaggerate" aria-pressed="true" title="Height exaggeration (H)">Heights ×3</button>
+    <button id="reset" title="Reset view (R)">Reset</button>
+    <button id="about" title="About and credits">About</button>
+  </nav>
+
+  <div class="bottom">
+    <div class="card legend" id="legend" hidden>
+      <div class="ramp" id="ramp"></div>
+      <div class="ends"><span id="legend-lo"></span><span id="legend-hi"></span></div>
+    </div>
+    <div class="card views" role="radiogroup" aria-label="View">
+      <button role="radio" data-mode="0" aria-checked="true"><kbd>1</kbd>Colour</button>
+      <button role="radio" data-mode="1" aria-checked="false"><kbd>2</kbd>Mono<span class="long">chrome</span></button>
+      <button role="radio" data-mode="2" aria-checked="false"><kbd>3</kbd>Elevation</button>
+      <button role="radio" data-mode="3" aria-checked="false"><kbd>4</kbd>Slope</button>
+    </div>
+    <p class="caption" id="caption"></p>
+  </div>
+
+  <button class="compass" id="compass" title="Turn north up" aria-label="Turn north up"><span>N</span></button>
+
+  <div class="loading" id="loading">
+    <div class="planet"></div>
+    <p id="loading-text">Loading Mars terrain…</p>
+  </div>
+
+  <dialog id="about-dialog">
+    <form method="dialog">
+      <h2>About this model</h2>
+      <p>This is the browser companion to <a href="https://github.com/ardan-S/jezero-vr">Jezero VR</a>, a VR tabletop
+        of Jezero Crater developed for Imperial College London's RSM175 public event, with the support of the Department of Earth Science and Engineering. It shows the same terrain at
+        reduced resolution: 16 m height posts and imagery of about 3 m per pixel. The VR app uses 2 m posts and
+        0.5–1 m imagery.</p>
+      <p>Heights are exaggerated three times by default so that the crater's roughly 300 m of relief is easy to
+        read. Switch to ×1 for true proportions.</p>
+      <h3>Credits</h3>
+      <ul>
+        <li>Elevation model and monochrome imagery: USGS Astrogeology Mars 2020 Terrain Relative Navigation HiRISE DTM and orthomosaic (Fergason et al., 2020), from HiRISE images by NASA/JPL/University of Arizona.</li>
+        <li>Colour mosaic: S. Walter (2024), <a href="https://doi.org/10.17169/refubium-45286">Orthorectified HiRISE image mosaic of Jezero Crater merged with HRSC color data</a>. ESA/NASA/DLR/JPL/USGS/FUB/S.Walter, licensed <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Cropped, reprojected, tiled and downsampled here.</li>
+        <li>Perseverance landing site, route and waypoints: NASA/JPL-Caltech.</li>
+        <li>Place names: IAU Gazetteer of Planetary Nomenclature and the Mars 2020 team.</li>
+        <li>3D rendering: <a href="https://threejs.org/">three.js</a>.</li>
+      </ul>
+      <p class="small">The terrain imagery and data on this page are shared under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>: non-commercial use, with credit, under the same licence. The viewer code is MIT. See
+        <a href="https://github.com/ardan-S/jezero-vr/blob/main/THIRD_PARTY.md">licences and credits</a>.</p>
+      <button class="close">Close</button>
+    </form>
+  </dialog>
+
+  <noscript><p class="noscript">The 3D viewer needs JavaScript and WebGL.</p></noscript>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>
