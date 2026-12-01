@@ -32,7 +32,7 @@ namespace Jezero
         static readonly Color White = new Color(.91f, .94f, .95f);
         static readonly Color Amber = new Color(1f, .69f, .32f);
         // Credits not carried in the terrain export's manifest.
-        const string ExtraCredits = "Perseverance landing site and traverse: NASA/JPL-Caltech. Place names: IAU and the Mars 2020 team.\nDeveloped for Imperial College London's RSM175 event. Code: MIT, github.com/ardan-S/VR-Mars";
+        const string ExtraCredits = "Perseverance landing site and traverse: NASA/JPL-Caltech. Place names: IAU and the Mars 2020 team.\nDeveloped for Imperial College London's RSM175 event. Code: MIT, github.com/ardan-S/jezero-vr";
         Font font;
         Text subtitle, layerTitle, legend, status, credits;
         string subtitlePrefix;

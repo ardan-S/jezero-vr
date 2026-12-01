@@ -1,6 +1,6 @@
 # Jezero VR
 
-[![Terrain pipeline tests](https://github.com/ardan-S/VR-Mars/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/ardan-S/VR-Mars/actions/workflows/python.yml)
+[![Terrain pipeline tests](https://github.com/ardan-S/jezero-vr/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/ardan-S/jezero-vr/actions/workflows/python.yml)
 
 **Jezero Crater, Mars, as a tabletop you can lean into.**
 
@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://ardan-s.github.io/VR-Mars/"><b>Open the web viewer</b></a> ·
-  <a href="https://ardan-s.github.io/VR-Mars/jezero-vr.mp4"><b>Watch the video</b></a> ·
+  <a href="https://ardan-s.github.io/jezero-vr/"><b>Open the web viewer</b></a> ·
+  <a href="https://ardan-s.github.io/jezero-vr/jezero-vr.mp4"><b>Watch the video</b></a> ·
   <a href="../../releases"><b>Download</b></a>
 </p>
 
@@ -30,7 +30,7 @@ Engineering. On the day it ran on a Meta Quest 3 tethered to a Windows PC.
 
 | If you have… | Do this |
 | --- | --- |
-| Nothing but a browser | Explore the model in the [web viewer](https://ardan-s.github.io/VR-Mars/), which works on phones too, or [watch the 80-second video](https://ardan-s.github.io/VR-Mars/jezero-vr.mp4). |
+| Nothing but a browser | Explore the model in the [web viewer](https://ardan-s.github.io/jezero-vr/), which works on phones too, or [watch the 80-second video](https://ardan-s.github.io/jezero-vr/jezero-vr.mp4). |
 | A Windows PC | Download the Windows build from [Releases](../../releases). Without a headset it runs with mouse and keyboard. |
 | A Quest 3 and a VR-capable PC | Download the same Windows build, connect the headset with Quest Link, start Link in the headset, *then* start Jezero VR. **This is the tested setup.** |
 | A Quest 3 on its own | Sideload the standalone APK from [Releases](../../releases). It is supported but its performance is untested; see below. |

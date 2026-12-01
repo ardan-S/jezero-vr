@@ -7,7 +7,7 @@ body:
       value: |
         Thanks for trying Jezero VR. This is a finished project maintained on a
         best-effort basis, so a clear report with logs is the fastest way to a fix.
-        For build and launcher problems, check [TROUBLESHOOTING.md](https://github.com/ardan-S/VR-Mars/blob/main/docs/TROUBLESHOOTING.md) first.
+        For build and launcher problems, check [TROUBLESHOOTING.md](https://github.com/ardan-S/jezero-vr/blob/main/docs/TROUBLESHOOTING.md) first.
   - type: dropdown
     id: area
     attributes:

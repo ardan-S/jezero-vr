@@ -11,8 +11,8 @@ abstract: >-
 authors:
   - family-names: Suphi
     given-names: Ardan
-repository-code: "https://github.com/ardan-S/VR-Mars"
-url: "https://ardan-s.github.io/VR-Mars/"
+repository-code: "https://github.com/ardan-S/jezero-vr"
+url: "https://ardan-s.github.io/jezero-vr/"
 license: MIT
 version: 1.0.0
 date-released: 2026-12-01

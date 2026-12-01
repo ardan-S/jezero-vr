@@ -221,7 +221,7 @@ def make_video(frames, work):
                   ("Developed for Imperial College London's RSM175 public event", font(32, "semibold"), ACCENT, 0)])
     end = card([("Jezero VR", font(110, "bold"), (248, 242, 236), 30),
                 ("Windows PC VR · Quest 3 · Web viewer", font(42, "semibold"), ACCENT, 30),
-                ("github.com/ardan-S/VR-Mars", font(46), (232, 220, 210), 70),
+                ("github.com/ardan-S/jezero-vr", font(46), (232, 220, 210), 70),
                 ("Recorded in the app's desktop mode. Heights exaggerated ×3.", font(26), (170, 160, 152), 12),
                 (CREDIT, font(24), (170, 160, 152), 0)])
     captured = sorted(frames.glob("frame_*.jpg"))

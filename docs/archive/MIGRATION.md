@@ -34,8 +34,8 @@ For example, choose a local SSD source folder:
 
 ```powershell
 New-Item -ItemType Directory -Force C:\Projects | Out-Null
-git clone https://github.com/ardan-S/VR-Mars.git C:\Projects\VR-Mars
-Set-Location C:\Projects\VR-Mars
+git clone https://github.com/ardan-S/jezero-vr.git C:\Projects\jezero-vr
+Set-Location C:\Projects\jezero-vr
 ```
 
 If the folder already contains a checkout, use that checkout and `git pull`
@@ -43,7 +43,7 @@ instead of cloning into a nonempty directory.
 
 ## Create the Python environment and regenerate terrain
 
-Run these commands one at a time from `C:\Projects\VR-Mars`. Stop and inspect the
+Run these commands one at a time from `C:\Projects\jezero-vr`. Stop and inspect the
 output if any command fails; do not continue to Unity without a valid export.
 
 ```powershell
@@ -144,10 +144,10 @@ the exported assets, not Python or WSL at runtime.
 
 WSL is not required. If a development machine
 already has a distribution and Python 3.11 or newer, the existing Linux pipeline
-can also be used. For a checkout at `C:\Projects\VR-Mars`:
+can also be used. For a checkout at `C:\Projects\jezero-vr`:
 
 ```bash
-cd /mnt/c/Projects/VR-Mars
+cd /mnt/c/Projects/jezero-vr
 python3 -m venv ~/.venvs/jezero-vr
 source ~/.venvs/jezero-vr/bin/activate
 python -m pip install -e '.[test]'
