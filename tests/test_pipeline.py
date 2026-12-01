@@ -1,4 +1,6 @@
 import json
+import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -65,6 +67,11 @@ def test_existing_export_cannot_be_accidentally_mixed(exported):
 
 
 def test_prepare_missing_data_exits_with_actionable_message(tmp_path, capsys):
-    assert main(["prepare", "--root", ".", "--output", str(tmp_path / "not-built")]) == 1
+    # Use an empty root so the test is independent of rasters in the checkout's data/raw.
+    repo = Path(__file__).resolve().parents[1]
+    (tmp_path / "data").mkdir()
+    shutil.copy(repo / "data/sources.json", tmp_path / "data/sources.json")
+    assert main(["prepare", "--root", str(tmp_path), "--config", str(repo / "config/site.json"),
+                 "--output", str(tmp_path / "not-built")]) == 1
     assert "Missing source rasters" in capsys.readouterr().err
     assert not (tmp_path / "not-built").exists()
