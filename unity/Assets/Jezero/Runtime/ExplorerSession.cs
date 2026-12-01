@@ -462,7 +462,7 @@ namespace Jezero
                 if (keyboard.f1Key.wasPressedThisFrame) operatorVisible = !operatorVisible;
                 if (keyboard.lKey.wasPressedThisFrame) desktopLabels = !desktopLabels;
                 if (keyboard.f12Key.wasPressedThisFrame)
-                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "prototype.png"));
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, $"jezero-vr-{System.DateTime.Now:yyyyMMdd-HHmmss}.png"));
                 // Keyboard stands in for the thumbstick.
                 float stick = (keyboard.eKey.isPressed || keyboard.dKey.isPressed ? 1 : 0) - (keyboard.qKey.isPressed || keyboard.aKey.isPressed ? 1 : 0);
                 RotateFromStick(stick);

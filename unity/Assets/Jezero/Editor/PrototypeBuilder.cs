@@ -489,15 +489,15 @@ namespace Jezero.Editor
         {
             Directory.CreateDirectory("Assets/Jezero/Settings");
             AssetDatabase.Refresh();
-            PlayerSettings.companyName = "Jezero VR Contributors";
-            PlayerSettings.productName = "Jezero VR Prototype";
+            PlayerSettings.companyName = "Ardan Suphi";
+            PlayerSettings.productName = "Jezero VR";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             // GPU times in the [Jezero perf] log lines.
             PlayerSettings.enableFrameTimingStats = true;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
-            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "org.jezerovr.prototype");
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "io.github.ardans.jezerovr");
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
             // Quest: Vulkan only, ASTC textures (the Android equivalent of the PC's BC7).
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);

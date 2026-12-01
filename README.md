@@ -1,5 +1,7 @@
 # Jezero VR
 
+[![Terrain pipeline tests](https://github.com/ardan-S/VR-Mars/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/ardan-S/VR-Mars/actions/workflows/python.yml)
+
 **Jezero Crater, Mars, as a tabletop you can lean into.**
 
 <p align="center">
@@ -90,7 +92,7 @@ and possibly a lower frame rate than PC VR. Reports are welcome.
 | Show/hide the guide panel | **M** |
 | Reset the view | **R** |
 | Demonstrator panel (frame rate, scale, recentre) | **F1** |
-| Screenshot (saved to the app's persistent-data folder) | **F12** |
+| Screenshot (saved to `%USERPROFILE%\AppData\LocalLow\Ardan Suphi\Jezero VR`) | **F12** |
 
 To force mouse-and-keyboard mode while a headset is connected, start the app with
 `-jezero-desktop`.

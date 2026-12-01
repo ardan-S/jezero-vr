@@ -51,7 +51,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Built app: `Player.log` in `%USERPROFILE%\AppData\LocalLow\<company>\<product>\`.
+        Built app: `Player.log` in `%USERPROFILE%\AppData\LocalLow\Ardan Suphi\Jezero VR\`.
         Launcher: `prepare.log` / `tests.log` in `%LOCALAPPDATA%\JezeroVR\Prototype\logs`.
         Python: the full command output.
       render: text
