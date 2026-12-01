@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "Acquisition candidates; local raster metadata and valid-data coverage have not been inspected.",
+  "status": "Sources used for the published Jezero VR terrain. Credits and licences: THIRD_PARTY.md.",
   "sources": [
     {
       "id": "usgs_hirise_dem",
@@ -10,7 +10,8 @@
       "reference_url": "https://astrogeology.usgs.gov/search/map/mars_2020_terrain_relative_navigation_hirise_dtm_mosaic",
       "reported_size": "1.8 GB",
       "metadata_use_constraints": "Please cite authors",
-      "license_status": "Verify complete terms and exact citation before redistribution."
+      "citation": "Fergason, R. L., et al. (2020). Mars 2020 Terrain Relative Navigation Flight Product Generation: Digital Terrain Model and Orthorectified Image Mosaics. 51st LPSC, abstract 2020.",
+      "attribution": "NASA/JPL/University of Arizona/USGS"
     },
     {
       "id": "usgs_hirise_monochrome",
@@ -20,7 +21,8 @@
       "reference_url": "https://astrogeology.usgs.gov/search/map/mars_2020_terrain_relative_navigation_hirise_orthorectified_image_mosaic",
       "reported_size": "6.9 GB",
       "metadata_use_constraints": "Please cite authors",
-      "license_status": "Verify complete terms and exact citation before redistribution."
+      "citation": "Fergason, R. L., et al. (2020). Mars 2020 Terrain Relative Navigation Flight Product Generation: Digital Terrain Model and Orthorectified Image Mosaics. 51st LPSC, abstract 2020.",
+      "attribution": "NASA/JPL/University of Arizona/USGS"
     },
     {
       "id": "fub_hirise_hrsc_colour",

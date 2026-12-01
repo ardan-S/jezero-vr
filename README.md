@@ -19,7 +19,8 @@ spin the model, and switch between colour, monochrome, elevation and slope views
 of the same surface.
 
 It was developed for **Imperial College London's RSM175** public event on
-27 November 2026, where it ran on a Meta Quest 3 tethered to a Windows PC.
+27 November 2026, with the support of the Department of Earth Science and
+Engineering. On the day it ran on a Meta Quest 3 tethered to a Windows PC.
 
 ![The same view of the model in each of the four views: colour, monochrome, elevation and slope.](docs/media/views.png)
 
@@ -160,15 +161,24 @@ Windows or Quest build, or see every launcher option, read
 
 ## Credits and licence
 
-Original code is MIT licensed. The Mars data keeps its own terms; in particular
-the FU Berlin colour mosaic is CC BY-NC-SA 4.0. Source rasters and terrain
-exports are not stored in this repository. See [THIRD_PARTY.md](THIRD_PARTY.md)
-for full credits.
+The code is [MIT licensed](LICENSE). Anything that shows the terrain (the release
+builds, the web viewer, the images and the video) includes an adaptation of the
+FU Berlin colour mosaic. It is therefore shared under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): you may use
+and adapt it for non-commercial purposes, with credit, under the same licence.
+Source rasters and terrain exports are not stored in this repository. Full
+citations and notes are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-- HiRISE DEM and orthomosaic: USGS Astrogeology / NASA / JPL / University of Arizona
-- Colour mosaic: S. Walter (2024), FU Berlin, ESA/NASA/DLR/JPL/USGS/FUB
+- HiRISE elevation model and orthomosaic: USGS Astrogeology, from
+  NASA/JPL/University of Arizona HiRISE images (Fergason et al., 2020)
+- Colour mosaic: S. Walter (2024), FU Berlin,
+  [doi:10.17169/refubium-45286](https://doi.org/10.17169/refubium-45286);
+  ESA/NASA/DLR/JPL/USGS/FUB/S. Walter
 - Perseverance landing site, traverse and waypoints: NASA/JPL-Caltech
-- Place names: IAU Gazetteer of Planetary Nomenclature and Mars 2020 team names
+- Place names: IAU Gazetteer of Planetary Nomenclature and the Mars 2020 team
+
+To cite Jezero VR, use the "Cite this repository" button or
+[CITATION.cff](CITATION.cff).
 
 ## Project status
 

@@ -24,6 +24,31 @@ keywords:
   - Unity
   - OpenXR
 references:
+  - type: conference-paper
+    title: "Mars 2020 Terrain Relative Navigation Flight Product Generation: Digital Terrain Model and Orthorectified Image Mosaics"
+    authors:
+      - family-names: Fergason
+        given-names: Robin L.
+      - family-names: Hare
+        given-names: Trent M.
+      - family-names: Mayer
+        given-names: David P.
+      - family-names: Galuszka
+        given-names: Donna M.
+      - family-names: Redding
+        given-names: Bonnie L.
+      - family-names: Smith
+        given-names: Ethan D.
+      - family-names: Shinaman
+        given-names: Jason R.
+      - family-names: Cheng
+        given-names: Yang
+      - family-names: Otero
+        given-names: Richard E.
+    year: 2020
+    conference:
+      name: "51st Lunar and Planetary Science Conference"
+    notes: "Describes the USGS HiRISE DTM and orthomosaic used for the terrain (abstract 2020)."
   - type: data
     title: "Orthorectified HiRISE image mosaic of Jezero Crater merged with HRSC color data"
     authors:

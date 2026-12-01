@@ -31,6 +31,8 @@ namespace Jezero
         static readonly Color Ink = new Color(.035f, .055f, .075f, .97f);
         static readonly Color White = new Color(.91f, .94f, .95f);
         static readonly Color Amber = new Color(1f, .69f, .32f);
+        // Credits not carried in the terrain export's manifest.
+        const string ExtraCredits = "Perseverance landing site and traverse: NASA/JPL-Caltech. Place names: IAU and the Mars 2020 team.\nDeveloped for Imperial College London's RSM175 event. Code: MIT, github.com/ardan-S/VR-Mars";
         Font font;
         Text subtitle, layerTitle, legend, status, credits;
         string subtitlePrefix;
@@ -100,7 +102,7 @@ namespace Jezero
             credits.font = font;
             credits.fontSize = 18;
             credits.color = White;
-            credits.text = site.manifest.credits;
+            credits.text = site.manifest.isCalibration ? site.manifest.credits : site.manifest.credits + "\n" + ExtraCredits;
             credits.raycastTarget = false;
             creditsOverlay.SetActive(false);
             SetMode(0);
@@ -194,7 +196,7 @@ namespace Jezero
             GUILayout.Space(8);
             if (GUILayout.Button("Reset visit [R]", desktopButton, GUILayout.MinHeight(38))) session.ResetVisit();
             if (GUILayout.Button(showingCredits ? "Hide credits" : "Credits", desktopButton, GUILayout.MinHeight(38))) ToggleCredits();
-            if (showingCredits) GUILayout.Label(site.manifest.credits, desktopBody);
+            if (showingCredits) GUILayout.Label(credits.text, desktopBody);
             GUILayout.Label(desktopStatus, desktopBody);
             GUILayout.EndScrollView();
             GUILayout.EndArea();

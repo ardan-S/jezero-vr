@@ -84,7 +84,7 @@ def export(output, heights, valid, config, imagery=None, provenance=None, fixtur
         "maxTeleportSlope": config.get("max_teleport_slope_degrees", 15),
         "landingClearance": config.get("landing_clearance_m", 3),
         "viewpoints": choose_viewpoints(safe, local_heights, spacing, -width / 2, -width / 2),
-        "credits": "Synthetic mathematical calibration surface; no Mars data loaded." if fixture else "Geometry/monochrome: USGS Mars 2020 HiRISE products. Colour: ESA/NASA/DLR/JPL/USGS/FUB/S.Walter; CC BY-NC-SA 4.0; https://doi.org/10.17169/refubium-45286. Cropped, reprojected and tiled. See bundled source manifest for provenance.",
+        "credits": "Synthetic mathematical calibration surface; no Mars data loaded." if fixture else "Geometry/monochrome: USGS Mars 2020 TRN HiRISE DTM and orthomosaic (Fergason et al. 2020; NASA/JPL/UArizona/USGS). Colour: ESA/NASA/DLR/JPL/USGS/FUB/S.Walter; CC BY-NC-SA 4.0; https://doi.org/10.17169/refubium-45286. Cropped, reprojected and tiled. See bundled source manifest for provenance.",
         "layers": [
             {"id": "colour", "title": "Calibration colour" if fixture else ("Colour pending — HiRISE monochrome shown" if colour_substitute else "Colourised HiRISE–HRSC"),
              "legend": "Synthetic calibration pattern" if fixture else ("The FU Berlin colour mosaic was not available for this export; this slot repeats the HiRISE monochrome image" if colour_substitute else "HiRISE detail with HRSC colour; not direct high-resolution true colour")},
