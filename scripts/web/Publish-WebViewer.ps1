@@ -28,6 +28,9 @@ Invoke-Git worktree prune
 if (git ls-remote --heads origin gh-pages) {
     Invoke-Git fetch --quiet origin gh-pages
     Invoke-Git worktree add --quiet -B gh-pages $worktree origin/gh-pages
+} elseif (git branch --list gh-pages) {
+    # Published locally (e.g. with -NoPush) but not pushed yet.
+    Invoke-Git worktree add --quiet $worktree gh-pages
 } else {
     Invoke-Git worktree add --quiet --detach $worktree
     Push-Location $worktree
