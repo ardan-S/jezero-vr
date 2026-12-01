@@ -67,7 +67,7 @@ the Mars 2020 team.
 - **Unity engine and packages** are distributed in the release builds under the
   [Unity Terms of Service](https://unity.com/legal) and each package's licence.
   Package versions are listed in `unity/Packages/manifest.json`.
-- **three.js** (MIT) renders the web viewer and is loaded from a CDN.
+- **three.js** 0.160.0 (MIT) renders the web viewer. A copy is in `web/vendor/`, with its licence, so the viewer loads nothing from other sites.
 - **Python dependencies** (NumPy, Rasterio/GDAL, pyproj/PROJ, Pillow, SciPy,
   Matplotlib, pytest) keep their own licences. They run only in the pipeline and
   are not bundled in the builds.

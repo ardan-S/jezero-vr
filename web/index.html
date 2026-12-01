@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Everything is served from this site. If you edit the import map below, update its sha256 here. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/m+e3cbYbtH9pYQ2xVVxXKfkphNjsXlcfj6LnVoL2ag='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Jezero VR · Web Viewer</title>
   <meta name="description" content="Explore an 11 km piece of Jezero Crater, Mars, built from real HiRISE orbital data. The browser companion to the Jezero VR tabletop.">
   <meta property="og:title" content="Jezero VR · Web Viewer">
@@ -16,8 +19,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        "three": "./vendor/three-0.160.0/three.module.js",
+        "three/addons/": "./vendor/three-0.160.0/addons/"
       }
     }
   </script>

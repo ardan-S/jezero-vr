@@ -54,7 +54,7 @@ const materials = {
   unlit: new THREE.MeshBasicMaterial(),
 };
 const wallMaterial = new THREE.MeshLambertMaterial({ color: 0x3e2d24 });
-const textureSize = params.get('q') || (coarse || renderer.capabilities.maxTextureSize < 8192 ? '2k' : '4k');
+const textureSize = ['2k', '4k'].includes(params.get('q')) ? params.get('q') : (coarse || renderer.capabilities.maxTextureSize < 8192 ? '2k' : '4k');
 
 function setLoading(text) { $('loading-text').textContent = text; }
 

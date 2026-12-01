@@ -114,7 +114,10 @@ import.
 ```
 
 Output: `%LOCALAPPDATA%\JezeroVR\Prototype\builds`. When distributing, leave out
-the `*_BurstDebugInformation_DoNotShip` folder.
+the `*_BurstDebugInformation_DoNotShip` folder. The compiled scripts record the
+workspace path, which includes your Windows user name. For a build you'll share,
+use a neutral workspace such as `-WindowsWorkspace C:\JezeroVR`, then check with
+`Select-String -Path <build>\JezeroVR_Data\Managed\Jezero.*.dll -Pattern $env:USERNAME`.
 
 **Quest 3 standalone (APK):**
 
