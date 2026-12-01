@@ -6,15 +6,14 @@ outputs in `data/qa/`. These four directories are excluded by the root
 `.gitignore`; this README and `sources.json` remain versioned.
 
 The three core source products are listed in `sources.json`. Catalogue sizes
-total approximately 20 GB before intermediate files and Unity imports. Downloads
-and raster QA are not yet complete. Catalogue extents do not prove valid coverage.
+total approximately 20 GB before intermediate files and Unity imports. Catalogue
+extents do not prove valid coverage. See [docs/BUILDING.md](../docs/BUILDING.md)
+for the full terrain workflow.
 
 ## Download from Windows PowerShell
 
-The WSL shell could not resolve the source hosts during the initial checks.
-If Windows has working internet access, open PowerShell in this project folder
-(accessible through File Explorer at the WSL project path) and run the following.
-This uses the Windows-supplied `curl.exe`; it does not require Windows Python.
+`scripts/Download-Sources.ps1` does this for you. The equivalent commands are
+below; they use the Windows-supplied `curl.exe` and do not need Python.
 It downloads all three products and keeps interrupted downloads as `.part` files.
 Re-running resumes those partial files where the server supports byte ranges.
 If a host rejects the request or serves a challenge page, use the corresponding

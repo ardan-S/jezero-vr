@@ -36,4 +36,4 @@ foreach ($source in $sources) {
     if ($inspectPath -eq $partial) { Move-Item -LiteralPath $partial -Destination $target }
     Write-Host "Available: $target"
 }
-Write-Host 'Downloads complete. Inspect raster metadata with the project Python CLI before preparing terrain; see docs/MIGRATION.md for Windows and WSL commands.'
+Write-Host 'Downloads complete. Inspect raster metadata with the project Python CLI before preparing terrain; see docs/BUILDING.md.'

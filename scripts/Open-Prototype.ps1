@@ -47,7 +47,7 @@ $sourceProject = Join-Path $root 'unity'
 $hasReal = Test-Path -LiteralPath (Join-Path $sourceProject 'Assets/Jezero/Import/jezero/manifest.json')
 $hasCalibration = Test-Path -LiteralPath (Join-Path $sourceProject 'Assets/Jezero/Import/calibration/manifest.json')
 if (-not $hasReal -and -not $hasCalibration) {
-    throw 'No terrain export. Using the installed project Python environment, run: python -m jezero.cli calibration --output unity/Assets/Jezero/Import/calibration. See docs/MIGRATION.md for Windows and WSL setup.'
+    throw 'No terrain export. Using the installed project Python environment, run: python -m jezero.cli calibration --output unity/Assets/Jezero/Import/calibration. See docs/BUILDING.md.'
 }
 # Use a disposable Windows-local workspace to avoid Unity's UNC/WSL filesystem
 # and asset-database issues. Authored source remains in the Git repository.
