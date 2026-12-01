@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use Jezero VR or its terrain pipeline, please cite it as below, and cite the source data it is built from."
+type: software
+title: "Jezero VR: Jezero Crater, Mars, as a VR tabletop built from HiRISE orbital data"
+abstract: >-
+  A Unity/OpenXR tabletop model of an 11 × 11 km region of western Jezero Crater,
+  Mars, built from HiRISE elevation and imagery mosaics. It shows colour, monochrome,
+  elevation and slope views of one surface, with detail streamed as the viewer
+  leans in. It includes a reproducible Python terrain pipeline and a browser viewer.
+  Developed for Imperial College London's RSM175 public event (November 2026).
+authors:
+  - family-names: Suphi
+    given-names: Ardan
+repository-code: "https://github.com/ardan-S/VR-Mars"
+url: "https://ardan-s.github.io/VR-Mars/"
+license: MIT
+keywords:
+  - Mars
+  - Jezero Crater
+  - HiRISE
+  - virtual reality
+  - planetary science
+  - terrain visualisation
+  - Unity
+  - OpenXR
+references:
+  - type: data
+    title: "Orthorectified HiRISE image mosaic of Jezero Crater merged with HRSC color data"
+    authors:
+      - family-names: Walter
+        given-names: Sebastian
+    year: 2024
+    publisher:
+      name: "Freie Universität Berlin"
+    doi: "10.17169/refubium-45286"
+    license: CC-BY-NC-SA-4.0

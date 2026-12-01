@@ -155,7 +155,7 @@ Windows or Quest build, or see every launcher option, read
 | `unity/` | Unity project: runtime, Editor importer, shader, EditMode tests |
 | `scripts/` | Windows launcher, downloader and diagnostics; `web/` and `media/` build the web viewer data and the README media |
 | `web/` | The browser viewer (three.js), published to GitHub Pages |
-| `docs/` | Building, troubleshooting, export format, event running sheet |
+| `docs/` | Building, troubleshooting, [running it at an event](docs/RUNNING_AN_EVENT.md), export format |
 | `docs/archive/` | Original design brief and development log |
 
 ## Credits and licence
