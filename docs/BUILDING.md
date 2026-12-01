@@ -132,6 +132,42 @@ headset**. `-DetailTiles 14` is a starting guess, not a measured budget. If the
 frame rate is poor, lower it. The app logs frame timings as `[Jezero perf]` lines,
 which you can read with `adb logcat -s Unity`.
 
+## 5. Web viewer
+
+`web/` is a static three.js page that shows the same terrain at reduced resolution:
+16 m height posts and 4K or 2K imagery mosaics, about 17 MB in total. Build its
+data from the real export and try it locally:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/web/build_web_data.py unity/Assets/Jezero/Import/jezero web/data
+.\.venv\Scripts\python.exe -m http.server 8000 --directory web   # then open http://localhost:8000
+```
+
+`web/data/` is gitignored because it is derived imagery. To publish, run
+`scripts/web/Publish-WebViewer.ps1`. It commits `web/` plus the data to the
+`gh-pages` branch and pushes it. In the repository's **Settings > Pages**, set the
+source to `gh-pages` once.
+
+URL options: `?view=elevation` (or `1`–`4`) opens a view, `?q=2k` forces the
+smaller textures, and `?still` turns off the slow idle rotation.
+
+## 6. README media
+
+The hero GIF, the four-view still, the social preview and the showcase video are
+rendered by the app itself. A Windows build started with
+`-jezero-capture <shot.json> <folder>` flies the desktop camera through
+keyframes and writes one frame per step at a fixed 30 fps. Each frame waits for
+terrain detail to load, so the footage is smooth on any GPU.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install imageio-ffmpeg   # or put ffmpeg on PATH
+.\.venv\Scripts\python.exe scripts/media/make_media.py --exe "$env:LOCALAPPDATA\JezeroVR\Prototype\builds\Windows\JezeroVR.exe" --work D:\jezero-media
+```
+
+The shots and captions are defined at the top of `scripts/media/make_media.py`.
+Outputs go to `docs/media/`, apart from the video, which is written to the work
+folder for uploading. Capturing everything takes roughly 15–30 minutes and a few GB.
+
 ## Launcher options
 
 | Option | Effect |

@@ -2,7 +2,15 @@
 
 **Jezero Crater, Mars, as a tabletop you can lean into.**
 
-<!-- TODO: hero GIF (docs/media/hero.gif): orbit the table, lean in, cycle the four views. -->
+<p align="center">
+  <img src="docs/media/hero.webp" alt="The Jezero tabletop: the camera leans in towards the river delta, steps through the colour, monochrome, elevation and slope views, then pulls back out." width="960">
+</p>
+
+<p align="center">
+  <a href="https://ardan-s.github.io/VR-Mars/"><b>Open the web viewer</b></a> ·
+  <!-- TODO: video link --><b>Watch the video</b> ·
+  <a href="../../releases"><b>Download</b></a>
+</p>
 
 Jezero VR puts an 11 × 11 km piece of Jezero Crater, where NASA's Perseverance
 rover landed, on a virtual table in front of you. The terrain is built from real
@@ -13,13 +21,13 @@ of the same surface.
 It was developed for **Imperial College London's RSM175** public event on
 27 November 2026, where it ran on a Meta Quest 3 tethered to a Windows PC.
 
-<!-- TODO: 2×2 still of the four views (docs/media/views.png). -->
+![The same view of the model in each of the four views: colour, monochrome, elevation and slope.](docs/media/views.png)
 
 ## Try it
 
 | If you have… | Do this |
 | --- | --- |
-| Nothing but a browser | Watch the video, <!-- TODO: link --> or explore the model in the web viewer. <!-- TODO: GitHub Pages link --> |
+| Nothing but a browser | Explore the model in the [web viewer](https://ardan-s.github.io/VR-Mars/), which works on phones too, or watch the video. <!-- TODO: video link --> |
 | A Windows PC | Download the Windows build from [Releases](../../releases). Without a headset it runs with mouse and keyboard. |
 | A Quest 3 and a VR-capable PC | Download the same Windows build, connect the headset with Quest Link, start Link in the headset, *then* start Jezero VR. **This is the tested setup.** |
 | A Quest 3 on its own | Sideload the standalone APK from [Releases](../../releases). It is supported but its performance is untested; see below. |
@@ -145,7 +153,8 @@ Windows or Quest build, or see every launcher option, read
 | `config/site.json` | The exported site: centre, size, resolution, vertical reference |
 | `data/sources.json` | Source raster products and download locations |
 | `unity/` | Unity project: runtime, Editor importer, shader, EditMode tests |
-| `scripts/` | Windows launcher, downloader and diagnostics |
+| `scripts/` | Windows launcher, downloader and diagnostics; `web/` and `media/` build the web viewer data and the README media |
+| `web/` | The browser viewer (three.js), published to GitHub Pages |
 | `docs/` | Building, troubleshooting, export format, event running sheet |
 | `docs/archive/` | Original design brief and development log |
 

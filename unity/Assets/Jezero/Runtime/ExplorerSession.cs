@@ -71,7 +71,9 @@ namespace Jezero
         }
         void Start()
         {
-            forceDesktop = Array.IndexOf(Environment.GetCommandLineArgs(), "-jezero-desktop") >= 0;
+            var arguments = Environment.GetCommandLineArgs();
+            bool capture = Array.IndexOf(arguments, CaptureDirector.Argument) >= 0;
+            forceDesktop = capture || Array.IndexOf(arguments, "-jezero-desktop") >= 0;
             if (forceDesktop && XRGeneralSettings.Instance != null && XRGeneralSettings.Instance.Manager != null)
             {
                 XRGeneralSettings.Instance.Manager.StopSubsystems();
@@ -108,6 +110,7 @@ namespace Jezero
             panel.Initialize(this, site);
             panel.SetDesktopMode(!vr);
             ResetVisit();
+            if (capture) gameObject.AddComponent<CaptureDirector>();
         }
         InputAction Action(string name, string binding, InputActionType type = InputActionType.Value)
         {
@@ -426,8 +429,25 @@ namespace Jezero
             table.SetWidth(width);
             panel.SetScale(table.Scale);
         }
+        /// <summary>When set (media capture), the desktop camera ignores mouse and keyboard.</summary>
+        public bool ScriptedCamera { get; set; }
+        public void SetDesktopLabels(bool visible) => desktopLabels = visible;
+        /// <summary>Centre the desktop orbit on a site position (metres east, north of the site centre).</summary>
+        public void SetDesktopFocusSite(Vector2 site)
+        {
+            Vector3 world = table.SiteToWorld(new Vector3(site.x, 0, site.y));
+            Vector3 offset = table.transform.InverseTransformPoint(world) - table.transform.InverseTransformPoint(table.TopCentre);
+            orbitFocus = new Vector3(offset.x, 0, offset.z);
+            ClampFocus();
+        }
         void UpdateDesktop()
         {
+            if (ScriptedCamera)
+            {
+                foreach (var hand in hands) hand.ray.positionCount = 0;
+                ApplyOrbit();
+                return;
+            }
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
             if (keyboard != null)
